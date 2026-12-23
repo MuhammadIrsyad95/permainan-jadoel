@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme {
+  --color-wood: #5d3a22;
+  --color-cream: #fff8e7;
+}
+
+@theme inline {
+  --font-display: var(--font-baloo), "Trebuchet MS", sans-serif;
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+}
+
+/* Phones held sideways: little vertical room. */
+@custom-variant short (@media (max-height: 520px));
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #ffd9a0;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+.safe-area {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.game-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-width: 2px;
+  border-bottom-width: 6px;
+  border-radius: 1rem;
+  padding: 0.5rem 1.25rem;
+  font-size: 1.05rem;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px rgb(60 30 5 / 0.25);
+  transition:
+    transform 0.1s,
+    filter 0.15s;
+}
+
+.game-button:hover {
+  filter: brightness(1.07);
+  transform: translateY(-2px);
+}
+
+.game-button:active {
+  border-bottom-width: 3px;
+  transform: translateY(2px);
+}
+
+.logo-small {
+  font-size: clamp(1.4rem, 4vw, 2.2rem);
+  line-height: 1;
+  letter-spacing: 0.28em;
+  color: #fff8e7;
+  text-shadow:
+    0 2px 0 #5d3a22,
+    0 0 12px rgb(0 0 0 / 0.35);
+}
+
+.logo-big {
+  font-size: clamp(3.2rem, min(12vw, 20vh), 6.5rem);
+  line-height: 0.95;
+  color: #ffc93c;
+  -webkit-text-stroke: 3px #7a3b0c;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 6px 0 #7a3b0c) drop-shadow(0 10px 14px rgb(0 0 0 / 0.3));
+}
+
+.toast {
+  border-radius: 999px;
+  border: 3px solid #fff;
+  background: #e8650c;
+  padding: 0.3rem 1.2rem;
+  color: white;
+  text-align: center;
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.25);
+  animation: toast 2.8s ease forwards;
+}
+
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.8);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.animate-rise {
+  animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}
