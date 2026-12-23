@@ -1,6 +1,7 @@
 "use client";
 
 import { Gamepad2, Info, Maximize, Play, Settings, Shirt } from "lucide-react";
+import { AccountBar } from "@/components/screens/AccountUi";
 import { Button, IconButton } from "@/components/ui/Button";
 import { useFullscreen } from "@/hooks/useDevice";
 import { useGame } from "@/store/game";
@@ -42,6 +43,7 @@ export function MainMenu() {
             <Info className="size-5" /> Tentang
           </Button>
         </nav>
+        <AccountBar />
       </div>
       {fullscreen.supported && (
         <IconButton label="Layar penuh" className="absolute top-4 right-4" onClick={fullscreen.toggle}>

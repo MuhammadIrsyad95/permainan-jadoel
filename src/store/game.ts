@@ -1,12 +1,22 @@
 import { create } from "zustand";
 import { createMatch, resolveTurn, type MatchMode, type MatchState, type ShotOutcome } from "@/game/marble/rules";
+import type { KelerengMatchMessage } from "@/shared/protocol";
 import { useSettings } from "./settings";
 
-export type Screen = "menu" | "select" | "character" | "settings" | "about" | "setup" | "game";
+export type Screen = "menu" | "select" | "character" | "settings" | "about" | "setup" | "game" | "lobby" | "room" | "petak" | "profile" | "leaderboard";
 /** aim: waiting for a shot · rolling: marbles in motion · over: results */
 export type Phase = "aim" | "rolling" | "over";
 
+/** Set while the match on screen is run by the server. */
+export interface OnlineSeat {
+  seat: number;
+  names: [string, string];
+  forfeitBy: number | null;
+}
+
 interface GameState {
+  online: OnlineSeat | null;
+  applyOnlineMatch: (message: KelerengMatchMessage, seat: { seat: number; names: [string, string] }, fresh: boolean) => void;
   screen: Screen;
   phase: Phase;
   paused: boolean;
@@ -29,6 +39,7 @@ interface GameState {
 let toastId = 0;
 
 export const useGame = create<GameState>()((set, get) => ({
+  online: null,
   screen: "menu",
   phase: "aim",
   paused: false,
@@ -38,10 +49,28 @@ export const useGame = create<GameState>()((set, get) => ({
   toast: null,
   newRecord: false,
 
-  go: (screen) => set({ screen, paused: false, toast: null }),
+  go: (screen) =>
+    set(screen === "game" ? { screen, paused: false } : { screen, paused: false, toast: null, online: null }),
+
+  applyOnlineMatch: (message, seat, fresh) => {
+    const before = get();
+    // The server repeats the last note on reconnect; only announce changes.
+    const changed = fresh || message.note !== before.toast?.text || message.match.shotsTaken !== before.match.shotsTaken;
+    set({
+      screen: "game",
+      online: { ...seat, forfeitBy: message.forfeitBy },
+      match: message.match,
+      phase: message.phase,
+      matchId: fresh ? before.matchId + 1 : before.matchId,
+      paused: fresh ? false : before.paused,
+      newRecord: false,
+      toast: message.note && changed ? { id: ++toastId, text: message.note } : before.toast,
+    });
+  },
 
   startMatch: (mode) =>
     set((s) => ({
+      online: null,
       screen: "game",
       phase: "aim",
       paused: false,

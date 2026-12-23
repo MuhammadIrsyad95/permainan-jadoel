@@ -14,6 +14,8 @@ import { useQualityLevel, useSettings } from "@/store/settings";
 import { PerformanceGovernor } from "./PerformanceGovernor";
 
 const GameWorld = lazy(() => import("./GameWorld"));
+const OnlineKelerengScene = lazy(() => import("./OnlineKelerengScene"));
+const PetakScene = lazy(() => import("./PetakScene"));
 
 function Lights() {
   const preset = QUALITY_PRESETS[useQualityLevel()];
@@ -69,7 +71,9 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
 
 export default function Stage({ onReady }: { onReady: () => void }) {
   const preset = QUALITY_PRESETS[useQualityLevel()];
-  const inGame = useGame((s) => s.screen === "game");
+  const screen = useGame((s) => s.screen);
+  const online = useGame((s) => s.online !== null);
+  const inGame = screen === "game";
   const matchId = useGame((s) => s.matchId);
 
   return (
@@ -90,15 +94,21 @@ export default function Stage({ onReady }: { onReady: () => void }) {
         <Lightformer intensity={1.6} color="#ffffff" position={[-5, 2, -3]} scale={[6, 2, 1]} />
         <Lightformer intensity={0.8} color="#c98d55" position={[0, -4, 0]} rotation-x={-Math.PI / 2} scale={10} />
       </Environment>
-      <Village />
-      <Ambient />
-      <CameraRig />
-      {inGame ? (
+      {screen === "petak" ? (
         <Suspense fallback={null}>
-          <GameWorld key={matchId} />
+          <PetakScene />
         </Suspense>
       ) : (
-        <MenuKid />
+        <>
+          <Village />
+          <Ambient />
+          <CameraRig />
+          {inGame ? (
+            <Suspense fallback={null}>{online ? <OnlineKelerengScene key={matchId} /> : <GameWorld key={matchId} />}</Suspense>
+          ) : (
+            <MenuKid />
+          )}
+        </>
       )}
       <PerformanceGovernor />
       <FirstFrame onReady={onReady} />

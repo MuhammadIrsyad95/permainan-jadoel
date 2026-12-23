@@ -7,11 +7,15 @@ import { controls } from "@/game/controls/controlState";
 import { useFullscreen, useIsTouch } from "@/hooks/useDevice";
 import { useGame } from "@/store/game";
 import { useSettings } from "@/store/settings";
+import { useOnline } from "@/store/online";
 import { Joystick } from "./Joystick";
+import { useSecondsLeft } from "./PetakHud";
 
 function Scoreboard() {
   const match = useGame((s) => s.match);
   const versus = match.mode === "versus";
+  const online = useGame((s) => s.online);
+  const label = (i: number) => (i === (online?.seat ?? 0) ? "Kamu" : (online?.names[i] ?? "Udin"));
   return (
     <div className="flex gap-2">
       {match.players.map((player, i) => {
@@ -25,7 +29,7 @@ function Scoreboard() {
             }`}
           >
             <p className="text-[10px] font-extrabold text-wood/70 uppercase">
-              {versus ? (i === 0 ? "Kamu" : "Udin") : "Skor"}
+              {versus ? label(i) : "Skor"}
               {versus && active && <span className="text-[#e8650c]"> ● giliran</span>}
             </p>
             <p className="font-display text-2xl leading-none text-wood">{player.score}</p>
@@ -86,7 +90,12 @@ export function FpsCounter() {
 export function Hud() {
   const phase = useGame((s) => s.phase);
   const toast = useGame((s) => s.toast);
-  const botTurn = useGame((s) => s.match.mode === "versus" && s.match.turn === 1);
+  const online = useGame((s) => s.online);
+  const turn = useGame((s) => s.match.turn);
+  /** The other side is shooting: the bot offline, the opponent online. */
+  const waiting = useGame((s) => (s.online ? s.match.turn !== s.online.seat : s.match.mode === "versus" && s.match.turn === 1));
+  const status = useOnline((s) => s.status);
+  const seconds = useSecondsLeft();
   const setPaused = useGame((s) => s.setPaused);
   const toggleView = useGame((s) => s.toggleView);
   const sound = useSettings((s) => s.sound);
@@ -94,8 +103,8 @@ export function Hud() {
   const fullscreen = useFullscreen();
   const touch = useIsTouch();
 
-  const hint = botTurn
-    ? "Udin sedang membidik…"
+  const hint = waiting
+    ? `${online ? online.names[turn] : "Udin"} sedang membidik…`
     : phase === "rolling"
       ? "Kelereng menggelinding…"
       : touch
@@ -130,7 +139,18 @@ export function Hud() {
         </div>
       )}
 
-      {touch && !botTurn && phase === "aim" && (
+      {online && seconds > 0 && phase === "aim" && (
+        <p data-testid="turn-clock" className="font-display absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-black/45 px-3 py-0.5 text-white">
+          {seconds} dtk
+        </p>
+      )}
+      {status === "reconnecting" && (
+        <p className="font-display absolute inset-x-0 top-36 mx-auto w-fit rounded-full bg-[#c62828] px-4 py-1 text-white">
+          Menyambung ulang…
+        </p>
+      )}
+
+      {touch && !waiting && phase === "aim" && (
         <div className="absolute bottom-4 left-4">
           <Joystick />
         </div>

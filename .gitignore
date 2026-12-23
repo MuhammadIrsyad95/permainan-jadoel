@@ -16,3 +16,15 @@ credentials*.json
 secrets*.json
 .npmrc
 .claude/
+
+# Firebase
+!.env.example
+!server/.env.example
+*firebase-adminsdk*.json
+*serviceaccount*.json
+*serviceAccount*.json
+service-account*.json
+.firebase/
+
+# Service account keys
+secrets/

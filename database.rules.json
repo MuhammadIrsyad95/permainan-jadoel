@@ -1,0 +1,35 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['nickname', 'createdAt'])",
+
+        "nickname": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 14" },
+        "createdAt": { ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now" },
+        "updatedAt": { ".validate": "newData.val() === now" },
+        "shooter": { ".validate": "newData.isString() && newData.val().matches(/^(bening|jumbo|matakucing|susu)$/)" },
+        "look": {
+          "outfit": { ".validate": "newData.isString() && newData.val().matches(/^(seragam|kaos|pramuka)$/)" },
+          "hair": { ".validate": "newData.isString() && newData.val().matches(/^(cepak|kuncir|poni)$/)" },
+          "hat": { ".validate": "newData.isString() && newData.val().matches(/^(polos|peci|topi)$/)" },
+          "skin": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "leaderboard": {
+      ".read": "auth != null && query.orderByChild === 'wins' && query.limitToLast <= 50",
+      ".indexOn": ["wins"],
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

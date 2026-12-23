@@ -2,7 +2,13 @@
 
 *Permainan Masa Kecil, Hidup Kembali.*
 
-Permainan tradisional Indonesia dalam 3D di browser. Permainan yang sudah bisa dimainkan: **Kelereng** (latihan sendiri atau lawan bot).
+Permainan tradisional Indonesia dalam 3D di browser.
+
+| Permainan | Sendiri | Online |
+| --- | --- | --- |
+| Kelereng | Latihan atau lawan bot | 1 lawan 1 |
+| Petak Umpet | Belum ada | 2–8 pemain |
+| Congklak, Engklek, Lompat Tali, Layangan | Belum dibuat | Belum dibuat |
 
 ## Menjalankan di Windows
 
@@ -21,19 +27,77 @@ npm install
 npm run dev
 ```
 
+Untuk bermain **online**, jalankan juga server game di terminal kedua:
+
+```powershell
+npm run dev:server
+```
+
+Server game mendengarkan di port 2567. Tanpa server ini, mode sendiri tetap jalan.
+
 Buka <http://localhost:3000>. Jika PowerShell menolak menjalankan `npm.ps1`, pakai `npm.cmd`.
 
 Untuk mencoba di HP pada Wi-Fi yang sama, buka `http://<IP-komputer>:3000`.
 
 | Perintah | Fungsi |
 | --- | --- |
-| `npm run dev` | Server pengembangan |
+| `npm run dev` | Server pengembangan (frontend) |
+| `npm run dev:server` | Server game, muat ulang otomatis |
+| `npm run start:server` | Server game tanpa muat ulang |
 | `npm run build` lalu `npm start` | Versi produksi |
 | `npm run typecheck` | Pemeriksaan TypeScript |
 | `npm run lint` | ESLint |
-| `npm test` | Uji aturan permainan |
+| `npm test` | Uji aturan permainan dan server online |
+| `npm run test:firebase` | Uji akun dan Security Rules dengan emulator |
 
-## Cara bermain
+## Bermain online
+
+1. Pilih **Pilih Permainan**, lalu mode online pada Kelereng atau Petak Umpet.
+2. Isi nama, lalu cari pemain publik, buat room privat, atau masukkan kode 6 karakter.
+3. Untuk mengundang teman, bagikan kode atau tautan undangan dari ruang tunggu.
+
+Jika koneksi putus atau halaman dimuat ulang, kursi pemain ditahan 45 detik. Dua pemain di satu komputer bisa memakai dua jendela browser.
+
+### Petak Umpet
+
+Satu orang jaga dan menunggu 20 detik sementara yang lain bersembunyi, lalu mencari selama 120 detik. Pencari menghadap ke pemain dan menekan **KETEMU!** (Spasi atau E). Yang bersembunyi selamat jika menyentuh tiang jaga. Peran jaga bergiliran tiap ronde.
+
+## Akun, profil, dan peringkat (Firebase)
+
+Opsional. Tanpa konfigurasi ini game berjalan seperti biasa, tanpa akun. Semuanya muat di paket gratis Spark; tidak perlu Blaze, billing, atau Cloud Functions.
+
+### Menghubungkan ke project `permainan-jadoel`
+
+1. Firebase Console → **Project settings → General → Your apps**. Jika belum ada Web app, tambahkan satu. Salin `apiKey` dan `appId`.
+2. Salin `.env.example` menjadi `.env.local`, lalu isi. `databaseURL` ada di halaman Realtime Database.
+3. **Project settings → Service accounts → Generate new private key**. Simpan file JSON itu **di luar folder project**.
+4. Salin `server/.env.example` menjadi `server/.env`, lalu isi URL database dan path absolut ke file JSON tadi.
+5. Realtime Database → **Rules**: tempel isi [database.rules.json](database.rules.json), lalu **Publish**.
+6. Pastikan Authentication → Sign-in method → **Anonymous** aktif.
+7. Jalankan ulang `npm run dev` dan `npm run dev:server`. Log server harus menampilkan `verifying ID tokens` tanpa peringatan.
+
+Kunci service account memberi akses penuh ke project. Jangan di-commit, jangan dikirim lewat chat, dan jangan diberi awalan `NEXT_PUBLIC_`.
+
+### Cara kerjanya
+
+- Pemain otomatis masuk sebagai tamu (Anonymous Auth). Saat bergabung ke room, browser mengirim ID token; server memverifikasinya dan mengambil UID dari token.
+- Hanya server yang menulis statistik (`leaderboard/{uid}`). Browser hanya boleh menulis profilnya sendiri (`users/{uid}`).
+- Kelereng: skor tertinggi menang. Pertandingan yang ditinggalkan sebelum ada sentilan tidak dihitung.
+- Petak Umpet: yang bersembunyi menang jika tidak ketemu; pencari menang jika menemukan semua. Keluar di tengah ronde dihitung kalah.
+- Pertandingan antara dua kursi dengan akun yang sama tidak dicatat. Dua jendela biasa di satu browser memakai akun yang sama; untuk menguji dua pemain, pakai jendela penyamaran atau browser lain.
+
+### Batasan
+
+- Akun tamu tersimpan di browser. Menghapus data situs atau **Reset Akun Tamu** membuat ID baru; statistik lama tetap ada di peringkat.
+- Orang yang memakai dua akun atau bekerja sama masih bisa menambah kemenangan dengan sengaja kalah.
+- Kuota Spark untuk Realtime Database antara lain 100 koneksi serentak, 1 GB penyimpanan, dan 10 GB unduhan per bulan.
+- Hasil yang gagal disimpan (misalnya database tidak terjangkau) hanya dicatat di log server, tidak diulang.
+
+### Menguji tanpa project asli
+
+Butuh Java 21. `npm run test:firebase` menjalankan emulator Auth dan Database lalu menguji login, room, pencatatan hasil, dan Security Rules.
+
+## Cara bermain Kelereng
 
 Keluarkan kelereng dari lingkaran. Kelereng emas bernilai 3 poin, lainnya 1. Jika ada yang keluar dan gacoanmu berhenti di luar lingkaran, kamu menyentil lagi tanpa mengurangi jatah.
 
@@ -65,11 +129,28 @@ src/
     characters/         Karakter anak
     camera/  controls/  Kamera dan input
   config/  store/  hooks/  lib/
-tests/                  Uji aturan dan bot
+  net/                  Koneksi ke server game
+  shared/               Protokol dan aturan yang dipakai browser dan server
+server/                 Server Colyseus (workspace terpisah)
+tests/                  Uji aturan, bot, dan server
 ```
 
 Semua model, tekstur, dan suara dibuat lewat kode, jadi tidak ada file aset yang perlu diunduh.
 
-## Catatan untuk multiplayer (belum dibuat)
+## Server game
 
-`src/game/marble/rules.ts` tidak bergantung pada React, Three.js, atau fisika. Server otoritatif (mis. Colyseus) bisa memakainya, menerima `ShotCommand` dari klien, mensimulasikan fisika, lalu mengirim `ShotOutcome` dan state pertandingan. Server tersebut sebaiknya menjadi proyek terpisah dari frontend Next.js.
+Server bersifat otoritatif: browser hanya mengirim niat (sentilan atau arah jalan), server yang memvalidasi, menghitung, dan menyiarkan hasil. Rancangannya ada di [docs/PHASE2.md](docs/PHASE2.md).
+
+| Variabel | Untuk | Bawaan |
+| --- | --- | --- |
+| `NEXT_PUBLIC_GAME_SERVER_URL` | Alamat server game (frontend, dibaca saat build) | `ws://<alamat halaman>:2567` di localhost dan LAN |
+| `PORT` | Port server game | 2567 |
+| `RECONNECT_SECONDS` | Lama kursi ditahan | 45 |
+| `TURN_SECONDS` | Batas giliran Kelereng | 30 |
+| `PETAK_HIDE_SECONDS` / `PETAK_SEEK_SECONDS` | Waktu sembunyi / cari | 20 / 120 |
+
+### Deploy
+
+Server game **belum di-deploy**. Frontend bisa ditaruh di Vercel, tetapi server WebSocket butuh host yang prosesnya hidup terus. Di host itu jalankan `npm install` lalu `npm run start:server` dari akar repositori (server memakai `src/shared`), pasang TLS, dan isi `NEXT_PUBLIC_GAME_SERVER_URL=wss://...` sebelum membangun frontend.
+
+Room disimpan di memori satu proses. Di server produksi, set variabel Firebase yang sama seperti `server/.env` lewat pengaturan host.

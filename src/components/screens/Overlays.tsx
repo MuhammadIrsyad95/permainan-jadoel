@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/Button";
 import { soloStars, winnerOf } from "@/game/marble/rules";
 import { useIsPortrait, useIsTouch } from "@/hooks/useDevice";
 import { useGame } from "@/store/game";
+import { leaveRoom, setReady } from "@/net/session";
+import { useOnline } from "@/store/online";
 import { useSettings } from "@/store/settings";
 import { SettingsForm } from "./SettingsForm";
 
-function Modal({ title, children }: { title: string; children: ReactNode }) {
+export function Modal({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div role="dialog" aria-label={title} className="safe-area absolute inset-0 flex items-center justify-center bg-black/45 p-3">
       <div className="animate-rise max-h-full w-full max-w-sm overflow-y-auto rounded-3xl border-4 border-[#c79550] bg-cream p-5 text-center shadow-2xl short:max-w-lg short:p-3">
@@ -26,9 +28,11 @@ export function PauseMenu() {
   const mode = useGame((s) => s.match.mode);
   const go = useGame((s) => s.go);
   const [settings, setSettings] = useState(false);
+  const online = useGame((s) => s.online !== null);
 
   return (
-    <Modal title="Jeda">
+    <Modal title={online ? "Menu" : "Jeda"}>
+      {online && <p className="mb-2 text-sm font-bold text-wood/70">Permainan online tidak bisa dijeda.</p>}
       <div className="flex flex-col gap-2.5 short:gap-1.5">
         {settings ? (
           <>
@@ -40,12 +44,14 @@ export function PauseMenu() {
             <Button variant="primary" onClick={() => setPaused(false)}>
               <Play className="size-5 fill-current" /> Lanjutkan
             </Button>
-            <Button onClick={() => startMatch(mode)}>
-              <RotateCcw className="size-5" /> Ulangi
-            </Button>
+            {!online && (
+              <Button onClick={() => startMatch(mode)}>
+                <RotateCcw className="size-5" /> Ulangi
+              </Button>
+            )}
             <Button onClick={() => setSettings(true)}>Pengaturan</Button>
-            <Button onClick={() => go("menu")}>
-              <Home className="size-5" /> Menu Utama
+            <Button onClick={() => (online ? leaveRoom() : go("menu"))}>
+              <Home className="size-5" /> {online ? "Keluar Room" : "Menu Utama"}
             </Button>
           </>
         )}
@@ -60,11 +66,26 @@ export function GameOver() {
   const startMatch = useGame((s) => s.startMatch);
   const go = useGame((s) => s.go);
   const bestSolo = useSettings((s) => s.bestSolo);
+  const online = useGame((s) => s.online);
+  const room = useOnline((s) => s.room);
+  const me = room?.players.find((p) => p.seat === online?.seat);
+  const alone = (room?.players.length ?? 0) < 2;
+  const names = online ? online.names : ["Kamu", "Udin"];
+  const mySeat = online?.seat ?? 0;
 
   const solo = match.mode === "solo";
   const winner = winnerOf(match);
   const stars = soloStars(match.players[0].score);
-  const title = solo ? "Selesai!" : winner === null ? "Seri!" : winner === 0 ? "Kamu Menang!" : "Udin Menang!";
+  const forfeit = online?.forfeitBy !== null && online?.forfeitBy !== undefined;
+  const title = solo
+    ? "Selesai!"
+    : forfeit
+      ? "Lawan Keluar, Kamu Menang!"
+      : winner === null
+        ? "Seri!"
+        : winner === mySeat
+          ? "Kamu Menang!"
+          : `${names[winner]} Menang!`;
 
   return (
     <Modal title={title}>
@@ -85,7 +106,7 @@ export function GameOver() {
         <div className="flex justify-center gap-4">
           {match.players.map((player, i) => (
             <div key={i} className={`flex-1 rounded-2xl p-3 short:p-1.5 ${winner === i ? "bg-[#ffe29a]" : "bg-white/70"}`}>
-              <p className="font-bold text-wood">{i === 0 ? "Kamu" : "Udin"}</p>
+              <p className="font-bold text-wood">{i === mySeat ? "Kamu" : names[i]}</p>
               <p className="font-display text-4xl text-[#e8650c] short:text-2xl">{player.score}</p>
               <p className="text-xs font-semibold text-wood/70">{player.collected} kelereng</p>
             </div>
@@ -93,11 +114,22 @@ export function GameOver() {
         </div>
       )}
       <div className="mt-4 flex flex-col gap-2 short:mt-2 short:flex-row">
-        <Button variant="green" className="short:flex-1" onClick={() => startMatch(match.mode)}>
-          <RotateCcw className="size-5" /> Main Lagi
-        </Button>
-        <Button className="short:flex-1" onClick={() => go("menu")}>
-          <Home className="size-5" /> Menu Utama
+        {online ? (
+          <Button
+            variant="green"
+            className="short:flex-1"
+            disabled={me?.ready}
+            onClick={() => (alone ? leaveRoom("lobby") : setReady(true))}
+          >
+            <RotateCcw className="size-5" /> {alone ? "Cari Lawan Lagi" : me?.ready ? "Menunggu lawan…" : "Main Lagi"}
+          </Button>
+        ) : (
+          <Button variant="green" className="short:flex-1" onClick={() => startMatch(match.mode)}>
+            <RotateCcw className="size-5" /> Main Lagi
+          </Button>
+        )}
+        <Button className="short:flex-1" onClick={() => (online ? leaveRoom() : go("menu"))}>
+          <Home className="size-5" /> {online ? "Keluar" : "Menu Utama"}
         </Button>
       </div>
     </Modal>

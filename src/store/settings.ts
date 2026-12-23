@@ -13,6 +13,8 @@ interface SettingsState {
   shooter: ShooterId;
   look: CharacterLook;
   bestSolo: number;
+  /** Guest name shown to other players. */
+  playerName: string;
   set: (patch: Partial<Omit<SettingsState, "set">>) => void;
 }
 
@@ -26,6 +28,7 @@ export const useSettings = create<SettingsState>()(
       shooter: "bening",
       look: DEFAULT_LOOK,
       bestSolo: 0,
+      playerName: "",
       set: (patch) => set(patch),
     }),
     // Rehydrated by the client shell, so server and first client render match.

@@ -5,7 +5,7 @@ import { PHYSICS } from "@/config/arena";
 import { useGame } from "@/store/game";
 import { KelerengScene } from "./KelerengScene";
 
-/** Loaded on demand: pulls in the Rapier WebAssembly only when a match starts. */
+/** Offline Kelereng, loaded on demand: pulls in the Rapier WebAssembly only when a match starts. */
 export default function GameWorld() {
   const paused = useGame((s) => s.paused);
   return (

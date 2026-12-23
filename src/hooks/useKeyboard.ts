@@ -5,6 +5,7 @@ import { cancelCharge, controls, releaseCharge, startCharge } from "@/game/contr
 import { canHumanShoot } from "@/game/controls/usePointerAim";
 import { unlockAudio } from "@/lib/audio";
 import { useGame } from "@/store/game";
+import { sendTag } from "@/net/session";
 import { useFullscreen } from "./useDevice";
 
 const GAME_KEYS = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
@@ -18,7 +19,7 @@ export function useKeyboard() {
       if (event.code === "KeyF" && !event.repeat) void toggleFullscreen();
 
       const game = useGame.getState();
-      if (game.screen !== "game") return;
+      if (game.screen !== "game" && game.screen !== "petak") return;
       unlockAudio();
       if (GAME_KEYS.includes(event.code)) event.preventDefault();
 
@@ -27,7 +28,12 @@ export function useKeyboard() {
         else if (game.phase !== "over") game.setPaused(!game.paused);
         return;
       }
-      if (event.code === "KeyR" && !event.repeat && (game.paused || game.phase === "over")) {
+      if (game.screen === "petak") {
+        if ((event.code === "Space" || event.code === "KeyE") && !event.repeat) sendTag();
+        controls.keys.add(event.code);
+        return;
+      }
+      if (event.code === "KeyR" && !event.repeat && !game.online && (game.paused || game.phase === "over")) {
         game.startMatch(game.match.mode);
         return;
       }

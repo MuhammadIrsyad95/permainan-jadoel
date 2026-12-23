@@ -13,6 +13,17 @@ export const ARENA = {
   maxAimOffset: 1.25,
 } as const;
 
+export const WALL_SEGMENTS = 24;
+
+/** Solid rocks outside the circle. */
+export const ROCKS: readonly { x: number; z: number; r: number }[] = [
+  { x: -6.6, z: -3.4, r: 0.36 },
+  { x: 6.9, z: -1.8, r: 0.28 },
+  { x: 5.2, z: 5.3, r: 0.42 },
+  { x: -4.9, z: 5.9, r: 0.3 },
+  { x: -1.4, z: -7.3, r: 0.33 },
+];
+
 export const PHYSICS = {
   gravity: -20,
   timeStep: 1 / 120,

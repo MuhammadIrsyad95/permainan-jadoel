@@ -1,17 +1,7 @@
 "use client";
 
 import { CoefficientCombineRule, CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
-import { ARENA } from "@/config/arena";
-
-const WALL_SEGMENTS = 24;
-
-const ROCKS: { x: number; z: number; r: number }[] = [
-  { x: -6.6, z: -3.4, r: 0.36 },
-  { x: 6.9, z: -1.8, r: 0.28 },
-  { x: 5.2, z: 5.3, r: 0.42 },
-  { x: -4.9, z: 5.9, r: 0.3 },
-  { x: -1.4, z: -7.3, r: 0.33 },
-];
+import { ARENA, ROCKS, WALL_SEGMENTS } from "@/config/arena";
 
 /** Static colliders: the ground, a low boundary of bamboo logs and a few rocks. */
 export function Arena() {
