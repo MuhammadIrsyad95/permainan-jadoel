@@ -14,6 +14,8 @@ export interface ParokPlayer {
   out: boolean;
   /** All cards claimed over the match. */
   won: number;
+  /** Cards claimed in the current cycle. */
+  cycleWon: number;
   /** Where this player's kolok came to rest, if they have thrown. */
   kolok: { x: number; z: number; angle: number } | null;
 }
@@ -29,12 +31,16 @@ export interface ParokMatch {
   ante: number;
   order: number[];
   turn: number;
-  /** How many times everyone has had a turn: the throwing side swaps with it. */
-  cycle: number;
+  /** A cycle (`round`) is two throws each: 0 from the line, 1 from where the kolok lies. */
+  leg: 0 | 1;
+  /** The order of the current cycle's first throws: the tie break. */
+  opening: number[];
   nextId: number;
   over: boolean;
   /** What the last throw won, for the screen to announce. */
   lastClaim: { player: number; count: number; newRound: boolean } | null;
+  /** What each player took in the cycle just finished. */
+  lastCycle: number[] | null;
 }
 
 export const kolokDistance = (player: ParokPlayer) => (player.kolok ? Math.hypot(player.kolok.x, player.kolok.z) : Infinity);
@@ -51,14 +57,18 @@ export function orderByDistance(players: readonly ParokPlayer[], previous: reado
     .map((e) => e.i);
 }
 
-/** Everyone still in puts their stake in a neat stack inside the box. */
-function startRound(match: ParokMatch, random: () => number): ParokMatch {
-  const players = match.players.map((p) => ({ ...p, out: p.out || p.cards <= 0 }));
+/**
+ * A new cycle: everyone still in adds their stake on top of whatever is left in
+ * the box. Cards already on the ground are not touched.
+ */
+function startCycle(match: ParokMatch, random: () => number): ParokMatch {
+  const players = match.players.map((p) => ({ ...p, out: p.out || p.cards <= 0, cycleWon: 0, kolok: null }));
   const inGame = players.filter((p) => !p.out);
-  const rounds = match.length === "short" && match.round >= PAROK.shortRounds;
-  if (inGame.length < 2 || rounds) return { ...match, players, over: true };
+  const done = match.length === "short" && match.round >= PAROK.shortRounds;
+  if (inGame.length < 2 || done) return { ...match, players: match.players.map((p, i) => ({ ...p, out: players[i].out })), over: true };
 
-  const ground: Card[] = [];
+  const ground = [...match.ground];
+  let top = ground.reduce((high, c) => Math.max(high, c.y), 0);
   let nextId = match.nextId;
   for (const player of players) {
     if (player.out) continue;
@@ -66,19 +76,20 @@ function startRound(match: ParokMatch, random: () => number): ParokMatch {
     const stake = Math.min(match.ante, player.cards);
     player.cards -= stake;
     for (let i = 0; i < stake; i++) {
+      top += PAROK.card.thickness;
       ground.push({
         id: nextId++,
         x: (random() - 0.5) * 0.03,
         z: (random() - 0.5) * 0.03,
         angle: (random() - 0.5) * 0.1,
-        y: ground.length * PAROK.card.thickness,
+        y: top,
         faceUp: random() < 0.85,
         design: Math.floor(random() * CARD_DESIGNS),
       });
     }
   }
-  restack(ground);
-  return { ...match, players, ground, nextId, round: match.round + 1 };
+  const order = match.order.filter((i) => !players[i].out);
+  return { ...match, players, ground, nextId, round: match.round + 1, leg: 0, order, opening: order, turn: 0 };
 }
 
 export function createParokMatch(names: readonly string[], length: ParokMatch["length"], random: () => number, ante: number = PAROK.ante): ParokMatch {
@@ -90,19 +101,21 @@ export function createParokMatch(names: readonly string[], length: ParokMatch["l
     const j = Math.floor(random() * (i + 1));
     [order[i], order[j]] = [order[j], order[i]];
   }
-  return startRound(
+  return startCycle(
     {
-      players: names.map((name, i) => ({ name, bot: i > 0, cards: PAROK.startingCards, out: false, won: 0, kolok: null })),
+      players: names.map((name, i) => ({ name, bot: i > 0, cards: PAROK.startingCards, out: false, won: 0, cycleWon: 0, kolok: null })),
       ground: [],
       round: 0,
       length,
       ante: stake,
       order,
       turn: 0,
-      cycle: 0,
+      leg: 0,
+      opening: order,
       nextId: 0,
       over: false,
       lastClaim: null,
+      lastCycle: null,
     },
     random,
   );
@@ -110,13 +123,42 @@ export function createParokMatch(names: readonly string[], length: ParokMatch["l
 
 export const thrower = (match: ParokMatch) => match.order[match.turn];
 
-/** The first round of turns is from side 1, the next from across, and so on. */
-export const throwSide = (match: ParokMatch): 1 | -1 => (match.cycle % 2 ? -1 : 1);
+/** Where the throw leaves the hand, and which way "straight ahead" points. */
+export interface Origin {
+  x: number;
+  z: number;
+  /** Turn about the vertical: 0 faces from +z towards the box. */
+  turn: number;
+}
+
+export const LINE: Origin = { x: PAROK.release.x, z: PAROK.throwDistance, turn: 0 };
+
+/** First throw from the line; the second from where the thrower's own kolok lies. */
+export function throwOrigin(match: ParokMatch): Origin {
+  const kolok = match.players[thrower(match)].kolok;
+  if (match.leg === 0 || !kolok) return LINE;
+  // Faced so that the box sits a little to the left, as it does from the line.
+  const turn = Math.atan2(kolok.x, kolok.z) - Math.atan2(PAROK.release.x, Math.max(1, Math.hypot(kolok.x, kolok.z)));
+  return { x: kolok.x, z: kolok.z, turn };
+}
+
+/**
+ * Where a child not throwing stands: on side 1 (+z) during the first throws,
+ * all across on side 2 during the second.
+ */
+export function waitingSpot(leg: ParokMatch["leg"], player: number): [number, number] {
+  const wing = player % 2 ? 1 : -1;
+  const row = Math.floor(player / 2);
+  // On side 2 they stand back from the thrower, clear of the camera.
+  return leg ? [wing * (2.1 + row * 1.15), row - 2.2] : [wing * (1.75 + row * 1.15), 4.3 - row];
+}
+
+type Resting = { x: number; z: number; angle: number };
 
 /** Applies a throw once everything has come to rest. */
 export function finishThrow(
   match: ParokMatch,
-  rest: { cards: readonly Card[]; kolok: { x: number; z: number; angle: number } },
+  rest: { cards: readonly Card[]; kolok: Resting; others?: readonly (Resting & { owner: number })[] },
   random: () => number,
 ): ParokMatch {
   if (match.over) return match;
@@ -124,20 +166,26 @@ export function finishThrow(
   const won = new Set(claimable(rest.cards).map((c) => c.id));
   const ground = rest.cards.filter((c) => !won.has(c.id)).map((c) => ({ ...c }));
   restack(ground);
-  const players = match.players.map((p, i) =>
-    i === who ? { ...p, cards: p.cards + won.size, won: p.won + won.size, kolok: { x: rest.kolok.x, z: rest.kolok.z, angle: rest.kolok.angle } } : p,
-  );
-  const lastClaim = { player: who, count: won.size, newRound: ground.length === 0 };
-  const after = { ...match, players, ground, lastClaim };
+  const players = match.players.map((p, i) => {
+    // Other koloks may have been knocked along.
+    const hit = rest.others?.find((o) => o.owner === i);
+    const at = i === who ? rest.kolok : hit;
+    const kolok = at ? { x: at.x, z: at.z, angle: at.angle } : p.kolok;
+    const taken = i === who ? won.size : 0;
+    return { ...p, kolok, cards: p.cards + taken, won: p.won + taken, cycleWon: p.cycleWon + taken };
+  });
+  const emptied = ground.length === 0;
+  const after = { ...match, players, ground, lastClaim: { player: who, count: won.size, newRound: false } };
 
-  // A cleared box is filled again at once; the cycle of turns carries on.
-  const next = ground.length === 0 ? startRound(after, random) : after;
-  if (next.over) return next;
-  const order = match.order.filter((i) => !next.players[i].out);
-  const waiting = match.order.slice(match.turn + 1).find((i) => !next.players[i].out);
-  // Only when everyone has thrown is the order set again by where the koloks lie.
-  if (waiting === undefined) return { ...next, order: orderByDistance(next.players, order), turn: 0, cycle: next.cycle + 1 };
-  return { ...next, order, turn: order.indexOf(waiting) };
+  // With nothing left to win, the cycle ends early.
+  if (!emptied && match.turn + 1 < match.order.length) return { ...after, turn: match.turn + 1 };
+  // Everyone has thrown once: the farthest kolok starts the second throws.
+  if (!emptied && match.leg === 0) return { ...after, leg: 1, order: orderByDistance(players, match.opening), turn: 0 };
+
+  // The most cards taken this cycle leads the next; level players keep their order.
+  const order = [...match.opening].sort((a, b) => players[b].cycleWon - players[a].cycleWon);
+  const next = startCycle({ ...after, order, lastCycle: players.map((p) => p.cycleWon) }, random);
+  return next.over ? next : { ...next, lastClaim: { player: who, count: won.size, newRound: true } };
 }
 
 /** Player indexes with the most cards; more than one means a draw. */

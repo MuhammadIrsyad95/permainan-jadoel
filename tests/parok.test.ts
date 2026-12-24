@@ -5,8 +5,8 @@ import { mulberry32 } from "../src/shared/rng";
 import { pullShot } from "../src/shared/parok/aim";
 import { botThrow } from "../src/shared/parok/bot";
 import { claimable, touchesBox, type Card } from "../src/shared/parok/cards";
-import { createParokMatch, finishThrow, orderByDistance, parokWinners, thrower, throwSide, totalCards, type ParokMatch } from "../src/shared/parok/match";
-import { ThrowSim } from "../src/shared/parok/physics";
+import { createParokMatch, finishThrow, orderByDistance, parokWinners, thrower, throwOrigin, waitingSpot, totalCards, type ParokMatch } from "../src/shared/parok/match";
+import { STEP, ThrowSim } from "../src/shared/parok/physics";
 
 const card = (id: number, x: number, z: number, angle = 0): Card => ({ id, x, z, angle, y: 0.003, faceUp: true, design: 0 });
 const ids = (cards: Card[]) => claimable(cards).map((c) => c.id);
@@ -121,90 +121,6 @@ test("the chosen stake fills the pile and comes out of each stock once", () => {
   assert.equal(createParokMatch(["Kamu", "A"], "short", mulberry32(1), 30).ante, 10);
 });
 
-test("clearing the box mid cycle refills it without giving anyone two turns", () => {
-  let match = createParokMatch(["Kamu", "A", "B"], "full", mulberry32(2));
-  const order = [...match.order];
-  // The first thrower takes every card.
-  const away = match.ground.map((c, i) => card(c.id, 1 + (i % 10) * 0.5, Math.floor(i / 10) * 0.5));
-  match = finishThrow(match, { cards: away, kolok: nobodyMoves() }, mulberry32(5));
-  assert.equal(match.round, 2);
-  assert.equal(thrower(match), order[1]);
-  assert.equal(match.players[order[0]].won, 30);
-  assert.equal(totalCards(match), 300);
-});
-
-test("a friend with no cards left drops out and is never called again", () => {
-  let match = createParokMatch(["Kamu", "A", "B"], "full", mulberry32(2));
-  match.players[2].cards = 0;
-  const away = match.ground.map((c, i) => card(c.id, 1 + (i % 10) * 0.5, Math.floor(i / 10) * 0.5));
-  match = finishThrow(match, { cards: away, kolok: nobodyMoves() }, mulberry32(5));
-  const throwerOut = match.players[2].out;
-  if (throwerOut) {
-    assert.ok(!match.order.includes(2));
-    assert.equal(match.over, false);
-    assert.equal(match.ground.length, 20);
-  } else assert.ok(match.players[2].cards > 0);
-});
-
-test("the throwing side swaps every time everyone has thrown, and the far kolok leads", () => {
-  const random = mulberry32(4);
-  let match = createParokMatch(["Kamu", "A", "B"], "full", random);
-  const sides: number[] = [];
-  for (let cycle = 0; cycle < 4; cycle++) {
-    const order = [...match.order];
-    for (let i = 0; i < 3; i++) {
-      assert.equal(thrower(match), order[i]);
-      sides.push(throwSide(match));
-      // Whoever is player 2 lands farthest, player 0 nearest.
-      const who = thrower(match);
-      match = finishThrow(match, { cards: match.ground, kolok: { x: 0, z: (who + 1) * (cycle % 2 ? 1 : -1), angle: 0 } }, random);
-    }
-    assert.deepEqual(match.order, [2, 1, 0]);
-  }
-  assert.deepEqual(sides, [1, 1, 1, -1, -1, -1, 1, 1, 1, -1, -1, -1]);
-});
-
-test("a throw from the far side is the same throw, turned round", () => {
-  const stack = createParokMatch(["Kamu", "A"], "full", mulberry32(3)).ground;
-  const turned = stack.map((c) => ({ ...c, x: -c.x, z: -c.z }));
-  const a = new ThrowSim(stack, { aim: ON_TARGET, power: 0.75 }, 9, 1).run();
-  const b = new ThrowSim(turned, { aim: ON_TARGET, power: 0.75 }, 9, -1).run();
-  assert.ok(Math.abs(a.kolok.x + b.kolok.x) < 1e-6 && Math.abs(a.kolok.z + b.kolok.z) < 1e-6);
-  assert.ok(b.kolok.z > 0, "crosses to the other half");
-});
-
-test("twenty cards each, round after round, until the stock runs short", () => {
-  let match = createParokMatch(["Kamu", "A", "B"], "full", mulberry32(2), 20);
-  match.players[1].cards = 27;
-  match.players[2].cards = 7;
-  const total = totalCards(match);
-  const stakes: number[] = [];
-  for (let i = 0; i < 3; i++) {
-    // The thrower clears the box, so everyone stakes again.
-    const before = match.players.map((p) => p.cards);
-    const who = thrower(match);
-    const won = match.ground.length;
-    const away = match.ground.map((c, n) => card(c.id, 1 + (n % 10) * 0.5, Math.floor(n / 10) * 0.5));
-    match = finishThrow(match, { cards: away, kolok: nobodyMoves() }, mulberry32(5));
-    stakes.push(match.ground.length);
-    assert.equal(totalCards(match), total);
-    match.players.forEach((p, n) => assert.equal(p.cards, Math.max(0, before[n] + (n === who ? won : 0) - 20)));
-    if (match.over) break;
-  }
-  assert.ok(stakes.every((n) => n > 0 && n <= 60));
-});
-
-test("a knocked out player leaves the friends to finish", () => {
-  let match = createParokMatch(["Kamu", "A", "B"], "full", mulberry32(8));
-  match.players[0].cards = 0;
-  match = { ...match, turn: match.order.indexOf(1) };
-  const away = match.ground.map((c, i) => card(c.id, 1 + (i % 10) * 0.5, Math.floor(i / 10) * 0.5));
-  match = finishThrow(match, { cards: away, kolok: nobodyMoves() }, mulberry32(5));
-  assert.equal(match.players[0].out, true);
-  assert.equal(match.over, false);
-  assert.ok(!match.order.includes(0));
-});
-
 test("nudged cards stay stacked and none ever sinks under the ground", () => {
   const stack = createParokMatch(["Kamu", "A", "B", "C", "D"], "full", mulberry32(3)).ground;
   for (let seed = 0; seed < 10; seed++) {
@@ -221,13 +137,95 @@ test("nudged cards stay stacked and none ever sinks under the ground", () => {
   }
 });
 
+/** Lays every card outside the box, far from the others. */
+const scattered = (match: ParokMatch, count = match.ground.length) =>
+  match.ground.map((c, i) => (i < match.ground.length - count ? c : card(c.id, 1 + (i % 10) * 0.5, Math.floor(i / 10) * 0.5)));
+
+test("a cycle is two throws each, the second from the kolok, farthest first", () => {
+  const random = mulberry32(4);
+  let match = createParokMatch(["Kamu", "A", "B"], "full", random);
+  const opening = [...match.order];
+  assert.deepEqual(throwOrigin(match), { x: PAROK.release.x, z: PAROK.throwDistance, turn: 0 });
+  for (let i = 0; i < 3; i++) {
+    const who = thrower(match);
+    match = finishThrow(match, { cards: match.ground, kolok: { x: 0.2, z: -(who + 1), angle: 0 } }, random);
+  }
+  assert.equal(match.leg, 1);
+  // Everyone waits across the box, and all three koloks still lie there.
+  for (let i = 0; i < 3; i++) assert.ok(waitingSpot(0, i)[1] > 0 && waitingSpot(1, i)[1] < 0);
+  assert.ok(match.players.every((p) => p.kolok !== null));
+  assert.deepEqual(match.order, [2, 1, 0]);
+  assert.deepEqual([throwOrigin(match).x, throwOrigin(match).z], [0.2, -3]);
+  // Player 1 takes five cards in the second throws.
+  const before = match.ground.length;
+  for (let i = 0; i < 3; i++) {
+    const who = thrower(match);
+    const cards = who === 1 ? scattered(match, 5) : match.ground;
+    match = finishThrow(match, { cards, kolok: { x: 0, z: -1, angle: 0 } }, random);
+  }
+  assert.equal(match.round, 2);
+  assert.equal(match.leg, 0);
+  assert.deepEqual(match.order, [1, ...opening.filter((i) => i !== 1)]);
+  assert.deepEqual(match.lastCycle, [0, 5, 0]);
+  // The leftover cards stay put under the new stake.
+  assert.equal(match.ground.length, before - 5 + 30);
+  assert.equal(totalCards(match), 300);
+  assert.ok(match.players.every((p) => p.kolok === null));
+});
+
+test("a player with nothing left to stake is out", () => {
+  let match = createParokMatch(["Kamu", "A", "B"], "full", mulberry32(8));
+  match.players[0].cards = 0;
+  match = { ...match, turn: match.order.indexOf(1) };
+  match = finishThrow(match, { cards: scattered(match), kolok: nobodyMoves() }, mulberry32(5));
+  assert.equal(match.players[0].out, true);
+  assert.equal(match.over, false);
+  assert.ok(!match.order.includes(0));
+});
+
+const straight = { x: 0, z: 4, turn: 0 };
+const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const REACH = PAROK.kolok.radius * 0.85;
+
+test("a kolok strikes a resting or a sliding kolok and never ends inside it", () => {
+  for (const vx of [0, 0.4]) {
+    const sim = new ThrowSim([], { aim: 0, power: 0.5 }, 1, straight, [{ owner: 1, x: -0.02 - vx * 0.2, z: 2, angle: 0, vx }]).run();
+    const other = sim.others[0];
+    assert.ok(other.z < 1.9, "knocked on");
+    assert.ok(apart(sim.kolok, other) >= REACH * 2 - 0.005);
+    assert.ok(sim.kolok.y >= PAROK.kolok.halfThickness);
+  }
+});
+
+test("a kolok pushes cards aside instead of passing through, then meets a kolok", () => {
+  const cards = [card(1, 0, 2), card(2, 0.1, 1.2)];
+  const sim = new ThrowSim(cards, { aim: 0, power: 0.6 }, 2, straight, [{ owner: 1, x: 0, z: 0.4, angle: 0 }]);
+  let touched = 0;
+  while (!sim.done) {
+    sim.step();
+    for (const c of sim.cards) if (c.z !== 2 && c.z !== 1.2) touched++;
+  }
+  assert.ok(touched > 0 && sim.others[0].z !== 0.4);
+  for (const k of [sim.kolok, sim.others[0]]) for (const c of sim.cards) assert.ok(apart(k, c) >= REACH + PAROK.card.halfW - 0.02, "no card inside a kolok");
+  assert.ok(STEP * 10 < REACH, "too slow a step to skip past anything");
+});
+
+test("the game ends when only one player can stake", () => {
+  let match = createParokMatch(["Kamu", "A"], "full", mulberry32(8));
+  match.players[1].cards = 0;
+  match = { ...match, turn: match.order.indexOf(0) };
+  match = finishThrow(match, { cards: scattered(match), kolok: nobodyMoves() }, mulberry32(5));
+  assert.equal(match.over, true);
+  assert.deepEqual(parokWinners(match), [0]);
+});
+
 function play(length: ParokMatch["length"], seed: number, names = ["Kamu", "A", "B"], ante = 10, limit = 20000) {
   const random = mulberry32(seed);
   let match = createParokMatch(names, length, random, ante);
   let throws = 0;
   let claimed = 0;
   while (!match.over && throws < limit) {
-    const sim = new ThrowSim(match.ground, botThrow(match.ground, random, throwSide(match)), seed * 100000 + throws, throwSide(match)).run();
+    const sim = new ThrowSim(match.ground, botThrow(match.ground, random, throwOrigin(match)), seed * 100000 + throws, throwOrigin(match)).run();
     const who = thrower(match);
     assert.equal(match.players[who].out, false);
     match = finishThrow(match, { cards: sim.cards, kolok: sim.kolok }, random);
@@ -255,16 +253,3 @@ test("a long game keeps every card accounted for, throw after throw", () => {
   assert.ok(throws > 0);
 });
 
-test("the game ends when only one player still has cards, and a beaten player ends it at once", () => {
-  for (const loser of [0, 1]) {
-    let match = createParokMatch(["Kamu", "A"], "full", mulberry32(8));
-    match.players[loser].cards = 0;
-    // Whoever is beaten must not be the one to take the cards.
-    match = { ...match, turn: match.order.indexOf(1 - loser) };
-    const away = match.ground.map((c, i) => card(c.id, 1 + (i % 10) * 0.5, Math.floor(i / 10) * 0.5));
-    match = finishThrow(match, { cards: away, kolok: nobodyMoves() }, mulberry32(5));
-    assert.equal(match.over, true);
-    assert.equal(match.players[loser].out, true);
-    assert.deepEqual(parokWinners(match), [1 - loser]);
-  }
-});

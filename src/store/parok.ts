@@ -98,6 +98,7 @@ export const useParok = create<ParokState>()(
         const { match } = get();
         if (!match) return;
         parokAim.aim = 0;
+        parokAim.request = null;
         // One update, so the claimed cards never vanish for a frame.
         set({ match: finishThrow(match, rest, Math.random), won: claimable(rest.cards), phase: "aim" });
       },

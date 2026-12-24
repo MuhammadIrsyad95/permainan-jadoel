@@ -11,7 +11,7 @@ import { playCardFall, playCardHit, playRelease, playScore, setScrape } from "@/
 import { botThrow } from "@/shared/parok/bot";
 import type { Card } from "@/shared/parok/cards";
 import type { Throw } from "@/shared/parok/physics";
-import { parokWinners, thrower, throwSide } from "@/shared/parok/match";
+import { LINE, parokWinners, thrower, throwOrigin, waitingSpot } from "@/shared/parok/match";
 import { STEP, ThrowSim } from "@/shared/parok/physics";
 import { parokAim, useParok } from "@/store/parok";
 import { cardAtlas, cardGeometry } from "./cardArt";
@@ -138,15 +138,14 @@ export default function ParokScene() {
   );
 
   const current = match && !match.over ? thrower(match) : -1;
-  const side = match ? throwSide(match) : 1;
-  const turned = side === 1 ? 0 : Math.PI;
+  const origin = match && !match.over ? throwOrigin(match) : LINE;
   const lookOf = (i: number) => seats[i]?.look ?? DEFAULT_LOOK;
   const colorOf = (i: number): KolokColor => seats[i]?.kolok ?? "merah";
-  /** Where those waiting stand, to the sides. */
+  /** Where those waiting stand: across to the other side for the second throws. */
+  const leg = match && !match.over ? match.leg : 0;
   const spot = (i: number): [number, number, number] => {
-    const wing = i % 2 ? 1 : -1;
-    const row = Math.floor(i / 2);
-    return [side * wing * (1.75 + row * 1.15), 0, side * (PAROK.throwDistance - 1.7 - row)];
+    const [x, z] = waitingSpot(leg, i);
+    return [x, 0, z];
   };
 
   const addPuff = (x: number, z: number, size: number, strength: number) => {
@@ -173,7 +172,7 @@ export default function ParokScene() {
         botWait.current += delta;
         const plan = windup.current;
         if (!plan) {
-          if (botWait.current > BOT_LOOK_SECONDS) windup.current = { shot: botThrow(match.ground, Math.random, throwSide(match)), t: 0, from: ARM.ready, pulling: true };
+          if (botWait.current > BOT_LOOK_SECONDS) windup.current = { shot: botThrow(match.ground, Math.random, throwOrigin(match)), t: 0, from: ARM.ready, pulling: true };
         } else {
           plan.t += delta;
           if (plan.t >= BOT_PULL_SECONDS) {
@@ -194,7 +193,8 @@ export default function ParokScene() {
       move.t += delta;
       if (move.t >= SWING_SECONDS && match) {
         botWait.current = 0;
-        sim.current = new ThrowSim(match.ground, move.shot, Math.floor(Math.random() * 1e9), throwSide(match));
+        const lying = match.players.flatMap((p, i) => (i !== thrower(match) && p.kolok && !p.out ? [{ owner: i, ...p.kolok }] : []));
+        sim.current = new ThrowSim(match.ground, move.shot, Math.floor(Math.random() * 1e9), throwOrigin(match), lying);
         accumulator.current = 0;
         playRelease(move.shot.power);
       }
@@ -228,13 +228,14 @@ export default function ParokScene() {
         sim.current = null;
         windup.current = null;
         setScrape(-1);
-        useParok.getState().settle({ cards: running.cards, kolok: running.kolok });
+        useParok.getState().settle({ cards: running.cards, kolok: running.kolok, others: running.others });
         const claimed = useParok.getState().won;
         if (claimed.length) {
           const before = thrower(match);
           const away = before === 0 ? 0 : before % 2 ? 1 : -1;
-          const from = throwSide(match);
-          flight.current = { cards: claimed, t: 0, x: from * away * 1.6, z: from * 2.4, from: new Map() };
+          const { turn } = throwOrigin(match);
+          const [ax, az] = [away * 1.6, 2.4];
+          flight.current = { cards: claimed, t: 0, x: ax * Math.cos(turn) + az * Math.sin(turn), z: -ax * Math.sin(turn) + az * Math.cos(turn), from: new Map() };
           playScore();
         }
       }
@@ -293,10 +294,13 @@ export default function ParokScene() {
         mesh.position.set(k.x, k.y + 0.02, k.z);
         mesh.rotation.set(k.tilt, k.angle + Math.PI, k.tilt * 0.5);
       } else {
-        mesh.visible = Boolean(player?.kolok) && !(now && !now.over && i === thrower(now));
-        if (player?.kolok) {
-          mesh.position.set(player.kolok.x, PAROK.kolok.halfThickness + 0.02, player.kolok.z);
-          mesh.rotation.set(0, player.kolok.angle + Math.PI, 0);
+        // Knocked koloks move with the throw; the thrower's own is in the hand.
+        const knocked = sim.current?.others.find((o) => o.owner === i);
+        const at = knocked ?? player?.kolok;
+        mesh.visible = Boolean(at) && !(now && !now.over && i === thrower(now));
+        if (at) {
+          mesh.position.set(at.x, PAROK.kolok.halfThickness + 0.02, at.z);
+          mesh.rotation.set(0, at.angle + Math.PI, 0);
         }
       }
     }
@@ -316,7 +320,7 @@ export default function ParokScene() {
       grip.current.rotation.set(-(arm.swing + LEAN), BODY_TURN, ARM.spread, "ZYX");
     }
     const aim = swing?.shot.aim ?? parokAim.aim;
-    if (stance.current) stance.current.rotation.y = Math.PI - BODY_TURN - aim;
+    if (stance.current) stance.current.rotation.y = Math.PI - BODY_TURN - aim + (now && !now.over ? throwOrigin(now).turn : 0);
     if (arrow.current) {
       arrow.current.visible = human && parokAim.pulling;
       arrow.current.rotation.y = -parokAim.aim;
@@ -346,17 +350,20 @@ export default function ParokScene() {
     // Camera: behind the thrower while aiming, closer to the box while cards fly.
     // Everything is measured in the thrower's own frame, then swung round.
     const portrait = state.size.width < state.size.height;
-    const facing = now ? throwSide(now) : 1;
-    const near = sim.current && sim.current.kolok.z * facing < 2.4;
+    const from = now && !now.over ? throwOrigin(now) : LINE;
+    const reach = Math.max(2.5, Math.hypot(from.x, from.z));
+    const near = sim.current && Math.hypot(sim.current.kolok.x, sim.current.kolok.z) < Math.min(2.4, reach - 1);
     if (near) {
       goal.current.set(0, portrait ? 5 : 3, portrait ? 5.4 : 3.6);
       lookGoal.current.set(0, 0, -0.1);
     } else {
-      goal.current.set(0, portrait ? 7 : 4.4, portrait ? 12.5 : 10.5);
-      lookGoal.current.set(0, 0, portrait ? 3.2 : 3.45);
+      goal.current.set(0, portrait ? 7 : 4.4, reach + (portrait ? 6.5 : 4.5));
+      lookGoal.current.set(0, 0, reach - (portrait ? 2.8 : 2.55));
     }
     const k = 1 - Math.exp(-3 * delta);
-    around.current = THREE.MathUtils.damp(around.current, facing === 1 ? 0 : Math.PI, 4, delta);
+    // The short way round.
+    const off = Math.atan2(Math.sin(from.turn - around.current), Math.cos(from.turn - around.current));
+    around.current += off * (1 - Math.exp(-4 * delta));
     eye.current.lerp(goal.current, k);
     lookAt.current.lerp(lookGoal.current, k);
     state.camera.position.copy(eye.current).applyAxisAngle(UP, around.current);
@@ -376,13 +383,30 @@ export default function ParokScene() {
   return (
     <group>
       <Box />
-      {/* The throwing lines, one on each side. */}
-      {[1, -1].map((z) => (
-        <mesh key={z} position={[0, 0.02, z * (PAROK.throwDistance + 0.22)]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[1.8, 0.03]} />
-          <meshBasicMaterial color="#fff6df" />
-        </mesh>
+      {/* Each half of the ground has its own colour and sign. */}
+      {[
+        { name: "SISI 1", z: 1, color: "#e8541e" },
+        { name: "SISI 2", z: -1, color: "#1f6fd0" },
+      ].map((side) => (
+        <group key={side.name}>
+          <mesh position={[0, 0.006, side.z * 3.75]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[9, 6.3]} />
+            <meshBasicMaterial color={side.color} transparent opacity={0.13} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, 0.02, side.z * 0.6]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[9, 0.025]} />
+            <meshBasicMaterial color={side.color} />
+          </mesh>
+          <group position={[-3.1 * side.z, -1.9, side.z * 1.4]} scale={1.6}>
+            <NameTag name={side.name} active />
+          </group>
+        </group>
       ))}
+      {/* The throwing line, for each cycle's first throws. */}
+      <mesh position={[0, 0.02, PAROK.throwDistance + 0.22]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[1.8, 0.03]} />
+        <meshBasicMaterial color="#e8541e" />
+      </mesh>
 
       {onGround.map((card) => (
         <mesh
@@ -415,8 +439,7 @@ export default function ParokScene() {
               <meshStandardMaterial vertexColors flatShading roughness={0.55} />
             </mesh>
             {!player.out && active && (
-              <group rotation-y={turned}>
-              <group ref={stance} position={[PAROK.release.x, 0, PAROK.throwDistance]} rotation-y={Math.PI - BODY_TURN}>
+              <group ref={stance} position={[origin.x, 0, origin.z]} rotation-y={Math.PI - BODY_TURN + origin.turn}>
                 <group position={STANCE}>
                   <mesh rotation-x={-Math.PI / 2} position-y={0.04 - STANCE[1]}>
                     <ringGeometry args={[0.36, 0.44, 32]} />
@@ -446,11 +469,10 @@ export default function ParokScene() {
                   <NameTag name={player.name} active />
                 </group>
               </group>
-              </group>
             )}
             {!player.out && !active && (
               <group position={spot(i)}>
-                <group rotation-y={Math.PI + turned} scale={KID_SCALE}>
+                <group rotation-y={leg ? 0 : Math.PI} scale={KID_SCALE}>
                   <Kid look={lookOf(i)} motion={motion} />
                 </group>
                 <NameTag name={player.name} active={false} />
@@ -460,8 +482,8 @@ export default function ParokScene() {
         );
       })}
 
-      <group rotation-y={turned}>
-      <group ref={arrow} position={[PAROK.release.x, 0.03, PAROK.throwDistance - 0.3]} visible={false}>
+      <group position={[origin.x, 0, origin.z]} rotation-y={origin.turn}>
+      <group ref={arrow} position={[0, 0.03, -0.3]} visible={false}>
         <mesh position-z={-0.5} rotation-x={-Math.PI / 2}>
           <planeGeometry args={[0.05, 1]} />
           <meshBasicMaterial color="#fff176" transparent opacity={0.85} depthWrite={false} />
