@@ -37,6 +37,9 @@ import { useSettings } from "@/store/settings";
 
 // Three.js needs the browser, and is split into its own chunk.
 const Stage = dynamic(() => import("@/game/scenes/Stage"), { ssr: false });
+// The village brings its map data with it, so none of it is fetched until the village is opened.
+const KampungScreen = dynamic(() => import("@/components/screens/KampungScreen").then((m) => m.KampungScreen), { ssr: false });
+const KampungReturn = dynamic(() => import("@/components/screens/kampung/KampungReturn").then((m) => m.KampungReturn), { ssr: false });
 
 export function GameShell() {
   const screen = useGame((s) => s.screen);
@@ -50,6 +53,9 @@ export function GameShell() {
   const needsNickname = useAccount((s) => s.needsNickname);
   const [hydrated, setHydrated] = useState(false);
   const [ready, setReady] = useState(false);
+  // The way back to the village is only ever offered to someone who has been there.
+  const [beenToVillage, setBeenToVillage] = useState(false);
+  if (screen === "kampung" && !beenToVillage) setBeenToVillage(true);
   const onReady = useCallback(() => setReady(true), []);
   useKeyboard();
 
@@ -113,6 +119,7 @@ export function GameShell() {
           {screen === "room" && <WaitingRoom />}
           {screen === "petak" && <PetakHud />}
           {screen === "parok" && <ParokScreen />}
+          {screen === "kampung" && <KampungScreen />}
           {screen === "game" && (
             <>
               <Hud />
@@ -123,6 +130,7 @@ export function GameShell() {
               <RotateHint key={matchId} />
             </>
           )}
+          {beenToVillage && <KampungReturn />}
           {showFps && <FpsCounter />}
         </>
       )}

@@ -132,6 +132,11 @@ export function playClick() {
   tone(660, 0.07, 0.15, "triangle", 0, 990);
 }
 
+/** Two barks from the village dog. */
+export function playBark() {
+  [0, 0.16].forEach((delay) => tone(330, 0.1, 0.22, "square", delay, 140));
+}
+
 export function playScore() {
   [784, 988, 1319].forEach((f, i) => tone(f, 0.22, 0.25, "triangle", i * 0.09));
 }
@@ -148,4 +153,48 @@ export function playChirp() {
 /** The mosque drum that says it is time to go home. */
 export function playBedug() {
   [0, 0.55, 0.9, 1.25].forEach((delay) => tone(110, 0.45, 0.5, "sine", delay, 55));
+}
+
+/* Village sounds: short one-offs, scheduled by the scene and quieter with distance (level 0..1). */
+
+export function playStep(level: number) {
+  hiss(380 + Math.random() * 220, 0.07, 0.09 * level, 0, 160);
+}
+
+export function playBell() {
+  [0, 0.14].forEach((delay) => tone(2100, 0.35, 0.09, "sine", delay, 2060));
+}
+
+export function playRooster(level: number) {
+  [[0, 620, 0.14], [0.16, 820, 0.12], [0.3, 900, 0.5]].forEach(([delay, f, d]) => tone(f, d, 0.07 * level, "sawtooth", delay, f * 0.72));
+}
+
+export function playCluck(level: number) {
+  [0, 0.13, 0.22].forEach((delay) => tone(520 + Math.random() * 90, 0.05, 0.07 * level, "square", delay, 330));
+}
+
+export function playCricket(level: number) {
+  for (let i = 0; i < 6; i++) tone(4300, 0.035, 0.018 * level, "sine", i * 0.06);
+}
+
+/** Wind through the bamboo and leaves. */
+export function playWind(level: number) {
+  hiss(500, 2.6, 0.05 * level, 0, 900);
+  hiss(3400, 1.6, 0.018 * level, 0.5, 2400);
+}
+
+export function playWater(level: number) {
+  for (let i = 0; i < 5; i++) hiss(900 + Math.random() * 900, 0.3, 0.05 * level, i * 0.17, 500);
+}
+
+export function playKids(level: number) {
+  for (let i = 0; i < 4; i++) tone(700 + Math.random() * 500, 0.11, 0.035 * level, "triangle", i * 0.15, 900 + Math.random() * 400);
+}
+
+export function playChatter(level: number) {
+  for (let i = 0; i < 7; i++) tone(170 + Math.random() * 110, 0.09, 0.05 * level, "sawtooth", i * 0.12, 150 + Math.random() * 90);
+}
+
+export function playKick() {
+  tone(150, 0.09, 0.3, "sine", 0, 60);
 }

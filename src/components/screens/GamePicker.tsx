@@ -19,6 +19,25 @@ export function GamePicker() {
   const go = useGame((s) => s.go);
   return (
     <Panel title="Pilih Permainan" onBack={() => go("menu")}>
+      <button
+        type="button"
+        data-testid="game-kampung"
+        onClick={() => {
+          unlockAudio();
+          playClick();
+          go("kampung");
+        }}
+        className={`${CARD} mb-3 w-full border-[#f58a21] bg-white transition hover:-translate-y-1 hover:shadow-xl active:translate-y-0 active:brightness-95 sm:flex-row`}
+      >
+        <span className="relative block aspect-video w-full shrink-0 sm:w-1/2 short:aspect-[2.6/1]">
+          <Image src="/games/kampung.jpg" alt="" fill sizes="(min-width: 640px) 380px, 100vw" className="object-cover" />
+        </span>
+        <span className="flex flex-1 flex-col justify-center gap-1 p-4 short:p-2">
+          <span className="w-fit rounded-full bg-[#f58a21] px-2 py-0.5 text-[11px] font-extrabold text-white">GAME UTAMA</span>
+          <span className="font-display text-2xl leading-tight text-wood short:text-lg">PETUALANGAN GUGUAK TINGGI</span>
+          <span className="text-xs leading-snug font-semibold text-wood/70">Jelajahi kampung, bantu warga, dan temukan permainan lama.</span>
+        </span>
+      </button>
       <div className="grid gap-3 sm:grid-cols-3 short:grid-cols-3">
         {CARDS.map((card) => (
           <button

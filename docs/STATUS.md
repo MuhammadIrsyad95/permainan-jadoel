@@ -16,6 +16,8 @@ Perubahan yang belum di-commit (termasuk pembaruan dokumentasi ini saat ditulis)
 Push ke `main` mungkin memicu deploy otomatis bila repo tersambung ke Vercel (belum dipastikan). Deploy manual belum
 pernah dilakukan.
 
+**Arah baru:** Petualangan Guguak Tinggi adalah game utama (MVP open world, belum di-commit); lihat [PETUALANGAN.md](PETUALANGAN.md).
+
 ## Fakta implementasi
 
 Fokus: **Kelereng** game utama, **Parok-Parok** game kedua.

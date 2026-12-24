@@ -28,6 +28,7 @@ export function AboutScreen() {
           <b className="text-wood">Permainan Jadoel</b> menghidupkan kembali sore hari di kampung era 1990-an dan awal
           2000-an: tanah lapang, warung, pos ronda, dan teman-teman yang memanggil dari depan rumah.
         </p>
+        <p className="text-xs">Data peta Petualangan Guguak Tinggi: © OpenStreetMap contributors (ODbL).</p>
         <h3 className="font-display text-base text-wood">{touch ? "Kontrol layar sentuh" : "Kontrol komputer"}</h3>
         <ControlList rows={touch ? TOUCH : KEYS} />
       </div>

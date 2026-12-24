@@ -20,6 +20,7 @@ import { PerformanceGovernor } from "./PerformanceGovernor";
 const KelerengScene = lazy(() => import("./KelerengScene"));
 const OnlineKelerengScene = lazy(() => import("./OnlineKelerengScene"));
 const PetakScene = lazy(() => import("./PetakScene"));
+const KampungScene = lazy(() => import("@/game/kampung/KampungScene"));
 const ParokScene = lazy(() => import("@/game/parok/ParokScene"));
 
 /** Golden hour: warm, but bright enough to read every marble. */
@@ -117,7 +118,8 @@ export default function Stage({ onReady }: { onReady: () => void }) {
     >
       <color attach="background" args={["#ffcd85"]} />
       <fog attach="fog" args={["#f2c28c", 34, 88]} />
-      <Lights />
+      {/* The village brings its own evening sun. */}
+      {screen !== "kampung" && <Lights />}
       {/* Generated in-scene reflections for the glass marbles; nothing is downloaded. */}
       <Environment resolution={64} frames={1}>
         <color attach="background" args={["#9cc8f0"]} />
@@ -128,6 +130,10 @@ export default function Stage({ onReady }: { onReady: () => void }) {
       {screen === "petak" ? (
         <Suspense fallback={null}>
           <PetakScene />
+        </Suspense>
+      ) : screen === "kampung" ? (
+        <Suspense fallback={null}>
+          <KampungScene />
         </Suspense>
       ) : screen === "parok" ? (
         <>

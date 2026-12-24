@@ -1,0 +1,886 @@
+{
+ "type": "FeatureCollection",
+ "note": "Riset 24-12-2026. Titik bersumber Google Maps hanya untuk rujukan riset; lihat GUGUAK_STREETVIEW_RESEARCH.md.",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3680991,
+     -0.322149
+    ]
+   },
+   "properties": {
+    "no": 1,
+    "name": "Posyandu Melati",
+    "category": "Fasilitas",
+    "confidence": "A",
+    "description": "Bangunan kecil putih, atap limas cokelat, di lahan terbuka",
+    "mission": "Antar obat atau timbangan",
+    "source": "Google Maps (titik tempat) + Street View",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.322149,100.3680991",
+    "streetview": "Ya, 13 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=jj1QbMBdGQsdXuAQ5tgEnQ"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3680786,
+     -0.3229118
+    ]
+   },
+   "properties": {
+    "no": 2,
+    "name": "Masjid Jami' Tabek Sarojo",
+    "category": "Masjid",
+    "confidence": "A",
+    "description": "Atap merah bertingkat, menara segi delapan berkubah perak, dinding krem dengan bagian bawah gelap, teras berpagar, papan nama hijau",
+    "mission": "Tujuan perjalanan jauh ke utara",
+    "source": "Google Maps (titik tempat) + Street View",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3229118,100.3680786",
+    "streetview": "Ya, 10 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=jXy53szJUoXyK3qwU04ryQ"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3682758,
+     -0.323474
+    ]
+   },
+   "properties": {
+    "no": 3,
+    "name": "Tanahtumbuah (balai masyarakat)",
+    "category": "Tempat berkumpul",
+    "confidence": "B",
+    "description": "Foto pengguna: bangunan berpagar besi dengan papan nama",
+    "mission": "Kumpul warga",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.323474,100.3682758",
+    "streetview": "Ya, 13 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=7iurGPmOHtlWJ0EJ1SRtcA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3683509,
+     -0.3242683
+    ]
+   },
+   "properties": {
+    "no": 4,
+    "name": "SD Negeri 24 Guguak Tinggi",
+    "category": "Sekolah",
+    "confidence": "B",
+    "description": "Bangunan hijau beratap merah terlihat di dekat titik peta",
+    "mission": "Misi sekolah kedua",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3242683,100.3683509",
+    "streetview": "Ya, 26 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=VQfmYMj30We14h2HhbXckg"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3681164,
+     -0.3250003
+    ]
+   },
+   "properties": {
+    "no": 5,
+    "name": "Warung Kak Put",
+    "category": "Warung sarapan",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Sarapan pagi",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3250003,100.3681164",
+    "streetview": "Ya, 44 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=dJvtsR-WX-bZMAckIHBwOQ"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.366443,
+     -0.3251699
+    ]
+   },
+   "properties": {
+    "no": 6,
+    "name": "Lapangan bola di samping SD 16",
+    "category": "Lapangan",
+    "confidence": "C",
+    "description": "Lapangan rumput luas bergawang, anak-anak sedang bermain. Mungkin Lapangan Maru yang disebut profil desa wisata, belum dipastikan",
+    "mission": "Kelereng, layang-layang, lomba lari",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=cKpOZmRlaQoZkKz0UyV7jA",
+    "streetview": "Ya (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=cKpOZmRlaQoZkKz0UyV7jA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3662905,
+     -0.3253311
+    ]
+   },
+   "properties": {
+    "no": 7,
+    "name": "SD Negeri 16 Guguak Tinggi",
+    "category": "Sekolah",
+    "confidence": "A",
+    "description": "Bangunan panjang satu lantai, dinding hijau, atap merah, pagar hijau, di tepi lapangan",
+    "mission": "Misi sekolah; mencari teman",
+    "source": "Google Maps (titik tempat) + Street View",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3253311,100.3662905",
+    "streetview": "Ya, 25 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=cKpOZmRlaQoZkKz0UyV7jA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3672921,
+     -0.3254417
+    ]
+   },
+   "properties": {
+    "no": 8,
+    "name": "Bibit Strawberry Jumbo",
+    "category": "Usaha/kebun",
+    "confidence": "B",
+    "description": "Belum dipastikan",
+    "mission": "Menanam bibit",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3254417,100.3672921",
+    "streetview": "Tidak ada di dekatnya",
+    "sv_url": ""
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3677505,
+     -0.3262616
+    ]
+   },
+   "properties": {
+    "no": 9,
+    "name": "Mushala Raihul Jannah",
+    "category": "Surau/mushala",
+    "confidence": "A",
+    "description": "Teras berkanopi, pagar merah-putih, kubah merah kecil",
+    "mission": "Belajar mengaji; antar barang",
+    "source": "Google Maps (titik tempat) + Street View",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3262616,100.3677505",
+    "streetview": "Ya, 18 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=-DC1QOW07oRNZ5G_Sffu4g"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3649391,
+     -0.3267311
+    ]
+   },
+   "properties": {
+    "no": 10,
+    "name": "Selmira Boutique",
+    "category": "Toko pakaian",
+    "confidence": "A",
+    "description": "Di gang tanah; rumah berteras tiang cokelat dan tembok samping",
+    "mission": "Antar jahitan",
+    "source": "Google Maps (titik tempat) + Street View",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3267311,100.3649391",
+    "streetview": "Ya, 48 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=AHZ8cTSaCIMG8DwWCjV6tw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3653555,
+     -0.3273508
+    ]
+   },
+   "properties": {
+    "no": 11,
+    "name": "Bubua Samba Uni Mariana",
+    "category": "Warung sarapan",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Beli bubur",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3273508,100.3653555",
+    "streetview": "Ya, 11 m (tanggal tak terbaca)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=uNn_7H0-PoJzTftKp7-sng"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3658751,
+     -0.327677
+    ]
+   },
+   "properties": {
+    "no": 12,
+    "name": "Toko Bunsu",
+    "category": "Toko",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Belanja bahan",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.327677,100.3658751",
+    "streetview": "Ya, 23 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=2nOS2x47EVDLofBHflc3cw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3682228,
+     -0.3277068
+    ]
+   },
+   "properties": {
+    "no": 13,
+    "name": "Mila Cafe",
+    "category": "Warung sarapan",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Sarapan",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3277068,100.3682228",
+    "streetview": "Ya, 13 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=b_v4vurUB9w-BcG2JP8V5w"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.36721,
+     -0.3277879
+    ]
+   },
+   "properties": {
+    "no": 14,
+    "name": "Halaman berpagar warna-warni",
+    "category": "Tempat bermain",
+    "confidence": "C",
+    "description": "Pagar bambu/kayu merah-kuning-hijau dan atap kecil; fungsinya belum diketahui (mungkin PAUD)",
+    "mission": "Permainan anak",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=T2YugVdc9pZfRHURpA2INw",
+    "streetview": "Ya (tanggal tak terbaca)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=T2YugVdc9pZfRHURpA2INw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3662281,
+     -0.3278248
+    ]
+   },
+   "properties": {
+    "no": 15,
+    "name": "Lapau Do Sauh (Rumah Ni Puti)",
+    "category": "Lapau/warung",
+    "confidence": "B",
+    "description": "Foto pengguna: rumah kecil krem beratap merah",
+    "mission": "Jajan dekat masjid",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3278248,100.3662281",
+    "streetview": "Ya, 20 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=dpaX6u5HhAdsBhLKLToxDA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3660255,
+     -0.3278214
+    ]
+   },
+   "properties": {
+    "no": 16,
+    "name": "Warung tempat bapak-bapak duduk",
+    "category": "Tempat berkumpul",
+    "confidence": "C",
+    "description": "Warung kecil di tepi Jl. Guguak Tinggi dengan beberapa orang duduk",
+    "mission": "Dapat petunjuk misi",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=2nOS2x47EVDLofBHflc3cw",
+    "streetview": "Ya (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=2nOS2x47EVDLofBHflc3cw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3688437,
+     -0.3279436
+    ]
+   },
+   "properties": {
+    "no": 17,
+    "name": "Service Motor Tony",
+    "category": "Bengkel",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Antar alat",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3279436,100.3688437",
+    "streetview": "Ya, 48 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=zNtsKn8BfwSmKoMyscgf_Q"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3663785,
+     -0.3281212
+    ]
+   },
+   "properties": {
+    "no": 18,
+    "name": "Lontong Daun Niyas",
+    "category": "Warung sarapan",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Beli lontong untuk Amak",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3281212,100.3663785",
+    "streetview": "Ya, 7 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=4Y-CmEE64DulNti80Zr6xA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3677101,
+     -0.3281316
+    ]
+   },
+   "properties": {
+    "no": 19,
+    "name": "Lapau Makti",
+    "category": "Lapau/warung",
+    "confidence": "B",
+    "description": "Belum ada pengamatan visual",
+    "mission": "Jajan; kurir",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3281316,100.3677101",
+    "streetview": "Ya, 33 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=yBStiZP94H13vU4VvLMRKA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3678969,
+     -0.3281765
+    ]
+   },
+   "properties": {
+    "no": 20,
+    "name": "Usaha kue bawang",
+    "category": "Usaha rumahan",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Antar pesanan kue",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3281765,100.3678969",
+    "streetview": "Ya, 16 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=yBStiZP94H13vU4VvLMRKA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.36603,
+     -0.3283338
+    ]
+   },
+   "properties": {
+    "no": 21,
+    "name": "Sarapan Pagi I Dhet",
+    "category": "Warung sarapan",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Sarapan",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3283338,100.36603",
+    "streetview": "Ya, 8 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=EvoQdJMtVd0om7YC7RHoXw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.365982,
+     -0.3283916
+    ]
+   },
+   "properties": {
+    "no": 22,
+    "name": "Kios di pelataran utara masjid",
+    "category": "Tempat berkumpul",
+    "confidence": "C",
+    "description": "Deretan kios beratap seng, dagangan sayur/bumbu, pelataran paving, bangunan bermenara kecil",
+    "mission": "Belanja untuk Amak; pusat misi",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=EvoQdJMtVd0om7YC7RHoXw",
+    "streetview": "Ya (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=EvoQdJMtVd0om7YC7RHoXw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3661616,
+     -0.328429
+    ]
+   },
+   "properties": {
+    "no": 23,
+    "name": "BUMNag Guranti Sakato",
+    "category": "Kantor",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Misi usaha nagari",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.328429,100.3661616",
+    "streetview": "Ya, 16 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=2c_HKmx4DRV1Jsg8WJrwfw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.366855,
+     -0.3284744
+    ]
+   },
+   "properties": {
+    "no": 24,
+    "name": "Kedai kopi \"Guguak tinggi\"",
+    "category": "Kedai kopi",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Obrolan bapak-bapak",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3284744,100.366855",
+    "streetview": "Ya, 23 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=f8YujRjBAwqIIIkkHxqX3w"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.366952,
+     -0.328494
+    ]
+   },
+   "properties": {
+    "no": 25,
+    "name": "Sahla Toserba",
+    "category": "Toko",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Belanja",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.328494,100.366952",
+    "streetview": "Ya, 34 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=IR4zzhhZtQaK9q-k1h3D-Q"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3660403,
+     -0.3285426
+    ]
+   },
+   "properties": {
+    "no": 26,
+    "name": "Kantor Wali Nagari Guguak Tabek Sarojo",
+    "category": "Kantor",
+    "confidence": "A",
+    "description": "Gedung bergonjong tinggi, dinding merah bata, menghadap pelataran",
+    "mission": "Lapor selesai misi; papan peringkat",
+    "source": "Google Maps (titik tempat) + Street View",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3285426,100.3660403",
+    "streetview": "Ya, 14 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=2c_HKmx4DRV1Jsg8WJrwfw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3675733,
+     -0.3286081
+    ]
+   },
+   "properties": {
+    "no": 27,
+    "name": "Surau Ummi Hj. Raki'ah",
+    "category": "Surau/mushala",
+    "confidence": "B",
+    "description": "Foto pengguna: dua lantai krem, atap merah. Tidak terlihat jelas dari Street View",
+    "mission": "Titik misi sore",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3286081,100.3675733",
+    "streetview": "Ya, 53 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=yBStiZP94H13vU4VvLMRKA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3661018,
+     -0.3288608
+    ]
+   },
+   "properties": {
+    "no": 28,
+    "name": "Masjid Jami' Rambuti",
+    "category": "Masjid",
+    "confidence": "A",
+    "description": "Dua lantai krem-abu, dua tangga depan simetris, kubah perak dengan kubah-kubah kecil, menara beton tinggi terpisah; pelataran paving di utara",
+    "mission": "Titik awal; antar rantang; tempat aman",
+    "source": "Google Maps (titik tempat) + Street View",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3288608,100.3661018",
+    "streetview": "Ya, 23 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=Ox83vGKAhhApZf-NQbXT2g"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3657729,
+     -0.3290043
+    ]
+   },
+   "properties": {
+    "no": 29,
+    "name": "TPQ Surau Ketek",
+    "category": "Surau/TPA",
+    "confidence": "B",
+    "description": "Foto pengguna: halaman beton di antara rumah beratap merah",
+    "mission": "Misi anak mengaji",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3290043,100.3657729",
+    "streetview": "Ya, 29 m (Mei 2022)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=4x-TUYCHHprebFiNEyJLlA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3689751,
+     -0.329447
+    ]
+   },
+   "properties": {
+    "no": 30,
+    "name": "Gapura bergonjong",
+    "category": "Gerbang",
+    "confidence": "C",
+    "description": "Gapura beratap gonjong melintang di jalan, terlihat ke arah timur; kios beratap gelap di sisinya",
+    "mission": "Penanda batas area",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=ZLnWtcTRuLeg71ak0jXoeA",
+    "streetview": "Ya (tanggal tak terbaca)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=ZLnWtcTRuLeg71ak0jXoeA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3682515,
+     -0.3297414
+    ]
+   },
+   "properties": {
+    "no": 31,
+    "name": "Kelok tebing bambu",
+    "category": "Jalan/pemandangan",
+    "confidence": "C",
+    "description": "Jalan menikung di antara tebing dan rumpun bambu; tembok bergaris panah merah-kuning",
+    "mission": "Balap lari; kejar-kejaran",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=qrC2imW3MWwG9jch3Ksbfg",
+    "streetview": "Ya (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=qrC2imW3MWwG9jch3Ksbfg"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3697696,
+     -0.3298871
+    ]
+   },
+   "properties": {
+    "no": 32,
+    "name": "Simpang sawah dekat Lapau",
+    "category": "Persimpangan",
+    "confidence": "C",
+    "description": "Bangunan dua lantai putih berangka merah di sudut; jalan tanah masuk ke sawah",
+    "mission": "Cari benda di sawah",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=eZFT3dupeZys3UwbWp571w",
+    "streetview": "Ya (tanggal tak terbaca)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=eZFT3dupeZys3UwbWp571w"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3696906,
+     -0.3299615
+    ]
+   },
+   "properties": {
+    "no": 33,
+    "name": "Lapau Kelok Bareco",
+    "category": "Lapau/rumah makan",
+    "confidence": "B",
+    "description": "Foto pengguna: dinding papan biru toska, papan hijau bertuliskan KELOK BARECO. Bangunannya tidak teridentifikasi di Street View. Alamat Maps: Taluak Ampek Suku, Banuhampu",
+    "mission": "Jajan",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3299615,100.3696906",
+    "streetview": "Ya, 13 m (tanggal tak terbaca)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=eZFT3dupeZys3UwbWp571w"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.367108,
+     -0.3307621
+    ]
+   },
+   "properties": {
+    "no": 34,
+    "name": "Kedai Sarin",
+    "category": "Kedai kopi",
+    "confidence": "B",
+    "description": "Belum dipastikan bangunannya",
+    "mission": "Titik singgah selatan",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3307621,100.367108",
+    "streetview": "Ya, 51 m (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=njT3aFs-Ntc9w0p6ub5Htg"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3695359,
+     -0.3309461
+    ]
+   },
+   "properties": {
+    "no": 35,
+    "name": "Surau Tangah Al-Wustha (Kubu Parabek)",
+    "category": "Surau/mushala",
+    "confidence": "A",
+    "description": "Dua lantai krem-putih, dua tangga luar, kubah emas kecil. Nama terbaca dari papan. Berada di Parabek, bukan Guguak Tinggi",
+    "mission": "Tujuan di ujung sawah",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=hnAWucl2wkaGzNfrTvcW5g",
+    "streetview": "Ya (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=hnAWucl2wkaGzNfrTvcW5g"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3693798,
+     -0.3314693
+    ]
+   },
+   "properties": {
+    "no": 36,
+    "name": "Kolam ikan tepi jalan",
+    "category": "Kolam",
+    "confidence": "C",
+    "description": "Beberapa kolam di antara rumah dan sawah",
+    "mission": "Memancing",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=v_hJ6JWLpUVgitW7OoYZiA",
+    "streetview": "Ya (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=v_hJ6JWLpUVgitW7OoYZiA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3692127,
+     -0.3319875
+    ]
+   },
+   "properties": {
+    "no": 37,
+    "name": "Hamparan sawah timur",
+    "category": "Sawah",
+    "confidence": "A",
+    "description": "Sawah irigasi luas berparit, gunung di kejauhan",
+    "mission": "Menangkap belalang; cari benda",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=XSZccUDgRor7VD1EFImCdw",
+    "streetview": "Ya (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=XSZccUDgRor7VD1EFImCdw"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3691437,
+     -0.3325291
+    ]
+   },
+   "properties": {
+    "no": 38,
+    "name": "Toko Farel dan pandangan bergonjong",
+    "category": "Toko/pemandangan",
+    "confidence": "C",
+    "description": "Toko kelontong berkanopi; di seberang sawah tampak kompleks beratap gonjong",
+    "mission": "Belanja; pemandangan",
+    "source": "Street View (koordinat = posisi kamera, bukan objek)",
+    "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=k9oOiXIRB5r4lBOYnel5FA",
+    "streetview": "Ya (Jan 2024)",
+    "sv_url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=k9oOiXIRB5r4lBOYnel5FA"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3660928,
+     -0.332926
+    ]
+   },
+   "properties": {
+    "no": 39,
+    "name": "Jembatan Serumpun",
+    "category": "Jembatan",
+    "confidence": "B",
+    "description": "Foto pengguna: jembatan gantung berkabel dengan rangka kuning. Jaraknya 23 m dari titik Guranti, mungkin jembatan yang sama",
+    "mission": "Sama dengan Guranti sampai dipastikan",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.332926,100.3660928",
+    "streetview": "Tidak ada di dekatnya",
+    "sv_url": ""
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.3660535,
+     -0.3331318
+    ]
+   },
+   "properties": {
+    "no": 40,
+    "name": "Jembatan Guranti",
+    "category": "Jembatan",
+    "confidence": "A",
+    "description": "Foto pengguna: jembatan gantung sempit, lantai putih, sisi berjaring, dilalui motor. Panorama yang ada tidak tampil di alat",
+    "mission": "Penjelajahan lembah",
+    "source": "Google Maps (titik tempat)",
+    "url": "https://www.google.com/maps/search/?api=1&query=-0.3331318,100.3660535",
+    "streetview": "Tidak ada di dekatnya",
+    "sv_url": ""
+   }
+  }
+ ]
+}
