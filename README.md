@@ -4,8 +4,13 @@
 
 Permainan tradisional Indonesia dalam 3D di browser.
 
-Fokus saat ini: **Kelereng**. Permainan lain dan room online disembunyikan dari menu, kodenya tetap ada
-(aktifkan lagi lewat [src/config/features.ts](src/config/features.ts)).
+**Kelereng** adalah game utama, **Parok-Parok** game kedua. Permainan lain dan room online disembunyikan dari menu,
+kodenya tetap ada (aktifkan lagi lewat [src/config/features.ts](src/config/features.ts)).
+
+Dokumentasi: [status dan catatan pengembangan](docs/STATUS.md) · [aturan Parok-Parok](docs/PAROK.md) ·
+[rencana online](docs/PHASE2.md).
+
+## Kelereng
 
 | Mode | Isi |
 | --- | --- |
@@ -18,11 +23,14 @@ Dibuat oleh **Muhammad Irsyad** · <https://github.com/MuhammadIrsyad95> · <htt
 
 ## Parok-Parok
 
-Permainan kartu dari Guguak Tinggi, Sumatera Barat: tekan, tarik ke belakang, dan lepas untuk melempar kolok (pecahan keramik berbentuk D) dari jarak 6 meter guna melepaskan kartu dari kotak. Kartu hanya boleh diambil kalau seluruhnya di luar garis dan tidak lagi tersambung dengan tumpukan. Aturan ada di `src/shared/parok/`, adegan 3D di `src/game/parok/`.
+Permainan kartu dari Guguak Tinggi, Sumatera Barat: tekan, tarik ke belakang, dan lepas untuk melempar kolok (pecahan
+keramik berbentuk D) guna melepaskan kartu dari kotak 6 meter di depan. Setiap cycle semua pemain melempar dua kali:
+dari garis, lalu dari tempat koloknya berhenti. Aturan lengkap di [docs/PAROK.md](docs/PAROK.md).
 
 ## Menjalankan di Windows
 
-Butuh Node.js 20.9 atau lebih baru (proyek ini diuji dengan Node 24).
+Butuh Node.js 20.9 atau lebih baru. `npm test` butuh Node 24; di Node 20 jalankan per berkas:
+`node --import tsx --test tests/parok.test.ts`.
 
 Jika Node dipasang lewat `fnm` dan `npm` tidak dikenali di PowerShell, aktifkan dulu di terminal tersebut:
 
@@ -62,7 +70,7 @@ Untuk mencoba di HP pada Wi-Fi yang sama, buka `http://<IP-komputer>:3000`.
 
 ## Kesulitan dan keadilan
 
-Semua mode memakai satu simulasi Rapier ([src/shared/kelereng/simulation.ts](src/shared/kelereng/simulation.ts)).
+Semua mode Kelereng memakai satu simulasi Rapier ([src/shared/kelereng/simulation.ts](src/shared/kelereng/simulation.ts)).
 Jagoan komputer membayangkan beberapa sentilan dengan simulasi itu, memilih satu, lalu menyentil dengan tangan
 yang tidak sempurna ([src/shared/kelereng/ai.ts](src/shared/kelereng/ai.ts)). Keluarannya sama persis bentuknya
 dengan input pemain (posisi berdiri, arah, tenaga). Watak tiap jagoan ada di
@@ -161,7 +169,8 @@ src/
     screens/            Menu, pilih permainan, karakter, pengaturan, HUD, jeda, hasil
     ui/                 Tombol dan panel
   game/
-    scenes/             Stage (canvas), GameWorld (fisika), KelerengScene
+    scenes/             Stage (canvas), KelerengScene, PetakScene
+    parok/              Adegan 3D Parok-Parok
     marble/             rules.ts (aturan murni), kelereng, garis bidik
     environment/        Kampung prosedural, arena (StageView), tekstur, ayam, layangan
     characters/         Karakter anak
@@ -169,12 +178,14 @@ src/
   config/  store/  hooks/  lib/
   net/                  Koneksi ke server game
   shared/               Protokol, simulasi fisika, AI: dipakai browser dan server
+    parok/              Aturan dan fisika Parok-Parok
   server/               Logika Hall of Fame (server Next.js)
 server/                 Server Colyseus (workspace terpisah)
 tests/                  Uji aturan, bot, dan server
 ```
 
-Semua model, tekstur, dan suara dibuat lewat kode, jadi tidak ada file aset yang perlu diunduh.
+Semua model, tekstur, dan suara dibuat lewat kode. Satu-satunya berkas gambar ada di `public/games/`. Tidak ada
+background music.
 
 ## Server game
 

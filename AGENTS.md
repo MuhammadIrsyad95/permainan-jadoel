@@ -1,3 +1,9 @@
+## Konteks proyek
+
+Sebelum mengerjakan apa pun, baca [docs/STATUS.md](docs/STATUS.md) (status, keputusan, dan aturan yang tidak boleh
+diubah tanpa persetujuan). Untuk Parok-Parok baca juga [docs/PAROK.md](docs/PAROK.md). Perbarui keduanya bila aturan
+atau status berubah.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

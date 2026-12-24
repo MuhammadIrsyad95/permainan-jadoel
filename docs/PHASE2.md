@@ -1,5 +1,8 @@
 # Fase 2: Audit dan Rencana
 
+> Dokumen historis rencana mode online. Room online saat ini disembunyikan dari menu; keadaan terbaru ada di
+> [STATUS.md](STATUS.md).
+
 ## Audit arsitektur (sebelum fase 2)
 
 **Bisa dipakai ulang apa adanya**
