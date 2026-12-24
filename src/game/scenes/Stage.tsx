@@ -21,7 +21,8 @@ const KelerengScene = lazy(() => import("./KelerengScene"));
 const OnlineKelerengScene = lazy(() => import("./OnlineKelerengScene"));
 const PetakScene = lazy(() => import("./PetakScene"));
 
-const DAY = { sky: new THREE.Color("#ffe2b0"), fog: new THREE.Color("#f3d6ab"), sun: new THREE.Color("#ffd29a"), air: new THREE.Color("#cfe6ff") };
+/** Golden hour: warm, but bright enough to read every marble. */
+const DAY = { sky: new THREE.Color("#ffcd85"), fog: new THREE.Color("#f2c28c"), sun: new THREE.Color("#ffc57a"), air: new THREE.Color("#d5e2ff") };
 const MAGRIB = { sky: new THREE.Color("#8a5a86"), fog: new THREE.Color("#8d5f78"), sun: new THREE.Color("#ff7a3d"), air: new THREE.Color("#7d78b8") };
 
 /** Warm afternoon light that turns to dusk. Only colours change, so it costs nothing. */
@@ -36,7 +37,7 @@ function Lights() {
     const t = level.current;
     if (sun.current) {
       sun.current.color.lerpColors(DAY.sun, MAGRIB.sun, t);
-      sun.current.intensity = 2.3 - t * 0.9;
+      sun.current.intensity = 2.4 - t * 1;
     }
     if (air.current) {
       air.current.color.lerpColors(DAY.air, MAGRIB.air, t);
@@ -52,9 +53,9 @@ function Lights() {
       <directionalLight
         ref={sun}
         key={preset.shadowMapSize}
-        position={[13, 14, 7]}
-        intensity={2.3}
-        color="#ffd29a"
+        position={[14, 11.5, 7]}
+        intensity={2.4}
+        color="#ffc57a"
         castShadow={preset.shadows}
         shadow-mapSize={[preset.shadowMapSize, preset.shadowMapSize]}
         shadow-camera-left={-19}
@@ -113,8 +114,8 @@ export default function Stage({ onReady }: { onReady: () => void }) {
       camera={{ position: [0, 5, 11], fov: 44, near: 0.1, far: 220 }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
     >
-      <color attach="background" args={["#ffe2b0"]} />
-      <fog attach="fog" args={["#f3d6ab", 34, 85]} />
+      <color attach="background" args={["#ffcd85"]} />
+      <fog attach="fog" args={["#f2c28c", 34, 88]} />
       <Lights />
       {/* Generated in-scene reflections for the glass marbles; nothing is downloaded. */}
       <Environment resolution={64} frames={1}>

@@ -9,7 +9,7 @@ Fokus saat ini: **Kelereng**. Permainan lain dan room online disembunyikan dari 
 
 | Mode | Isi |
 | --- | --- |
-| Tantangan Para Jagoan | Delapan lawan berurutan: Pikri, Rizkan, Fahmi, Hamdi, Da Ar, Da Im, Da Ki Katuntang, Rudi Kaluang. Setelah menang lawan Rudi, terbuka mode Impossible |
+| Tantangan Para Jagoan | Sepuluh lawan berurutan: Pikri, Rizkan, Fahmi, Hamdi, Da Ar, Da Im, Darian, Dalan, Da Ki Katuntang, Rudi Kaluang. Setelah menang lawan Rudi, terbuka mode Impossible |
 | Petualangan | Guci, Sikumbang, Rambuti, Tanah Lapang, Lapau Omde |
 | VS Teman | Coming Soon |
 | Latihan Bebas | Sendiri atau lawan Udin |

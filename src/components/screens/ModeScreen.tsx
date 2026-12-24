@@ -61,7 +61,7 @@ export function ModeScreen() {
       <div className="grid gap-3 sm:grid-cols-3">
         <ModeCard
           title="Tantangan Para Jagoan"
-          text="Kalahkan delapan jagoan kampung, satu per satu."
+          text="Kalahkan sepuluh jagoan kampung, satu per satu."
           status={`${beaten}/${OPPONENTS.length} dikalahkan`}
           color="linear-gradient(160deg,#f2761b,#b3261e)"
           icon={<Flame className="size-10" />}

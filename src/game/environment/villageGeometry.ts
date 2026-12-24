@@ -1,4 +1,5 @@
 import { Builder, seeded } from "./builder";
+import { distantGadang, mountains, rangkiang, rumahGadang, sawah } from "./minang";
 
 export interface Sign {
   text: string;
@@ -117,7 +118,7 @@ export function buildVillage() {
       for (let i = 0; i < 7; i++) {
         b.box([0.14, 0.42, 0.02], ["#ffca28", "#ab47bc", "#26a69a"][i % 3], { p: [0.1 + i * 0.22, 2.02, 1.3] });
       }
-      sign("WARUNG BU SRI", [0, 3.0, 1.75], facingCentre(x, z), 3, 0.55, "#1b5e20", "#fff8e1");
+      sign("LAPAU", [0, 3.0, 1.75], facingCentre(x, z), 3, 0.55, "#1b5e20", "#fff8e1");
     });
   };
 
@@ -147,7 +148,7 @@ export function buildVillage() {
       for (const px of [-3.2, -1.6, 1.6, 3.2]) window_(px, 1.7, 1.24, "#6d4c41");
       b.box([1, 1.8, 0.1], WOOD_DARK, { p: [0, 1.2, 1.22] });
       b.roof(10, 4.6, 1.5, 6.8, "#a8432a", { p: [0, 2.7, -0.3] });
-      sign("SD NEGERI 01 HARAPAN", [0, 2.55, 1.6], facingCentre(x, z), 4.2, 0.5, "#ffffff", "#b71c1c");
+      sign("SD TANAH LAPANG", [0, 2.4, 1.6], facingCentre(x, z), 4.6, 0.66, "#ffffff", "#b71c1c");
       // Flag pole with Merah Putih
       b.cylinder(0.05, 0.07, 4.6, "#e8e8e8", { p: [5.6, 2.3, 2.4] });
       b.box([1.1, 0.36, 0.03], "#d32f2f", { p: [6.18, 4.35, 2.4] });
@@ -236,16 +237,24 @@ export function buildVillage() {
     }
   };
 
-  house(4.5, -15.5, "#e9d8a6", "#2e7d6b", TERRACOTTA);
-  house(15.5, 7, "#bcd9c4", "#8d4a2a", "#a8432a");
-  house(-12, 13, "#f1c9a0", "#1565c0", "#b9502c");
+  /** Places one of the Minangkabau buildings, turned towards the playground. */
+  const minang = (x: number, z: number, draw: (b: Builder) => void, size: number, shade: number) => {
+    shades.push({ x, z, radius: shade });
+    at(x, z, () => b.group({ s: size }, () => draw(b)));
+  };
+
+  minang(2.5, -21, rumahGadang, 1, 7);
+  minang(20, 9, rumahGadang, 0.72, 5);
+  minang(-14, 16.5, rumahGadang, 0.78, 5.5);
+  minang(-4.8, -16.5, rangkiang, 1, 1.8);
+  minang(10.2, -17, rangkiang, 0.9, 1.6);
   house(2, 18, "#d8c3a5", "#558b2f", TERRACOTTA);
   warung(-8.5, -12.5);
   posRonda(13.2, -6.5);
   school(-18.5, -1);
 
-  for (const [x, z] of [[-3.5, -19], [11, -16], [19, -2], [10, 15], [-17, 9], [-15, -13], [22, 14], [-7, 20]]) coconut(x, z);
-  for (const [x, z, s] of [[11.5, 2.5, 1], [-12, -5.5, 1.1], [-5.5, 13.5, 0.9], [19, -11, 1.3], [-23, 12, 1.4]]) mango(x, z, s);
+  for (const [x, z] of [[-9.5, -20], [14, -18], [19, -2], [10, 15], [-19, 8], [-15, -13], [25, 2], [-5, 21]]) coconut(x, z);
+  for (const [x, z, s] of [[11.5, 2.5, 1], [-12, -5.5, 1.1], [-5.5, 13.5, 0.9], [19, -11, 1.3], [-24, 10, 1.4]]) mango(x, z, s);
   for (const [x, z] of [[0.5, -12.5], [9, -12], [13, 12], [-13.5, 6], [-13, -10], [8, 13]]) banana(x, z);
 
   fence(10.6, 0.5, 1.25);
@@ -268,16 +277,32 @@ export function buildVillage() {
     }
   }
 
-  // Distant hills and forest line
+  mountains(b);
+  // Paddies ring the kampung, beyond the houses.
+  const paddies: [number, number][] = [[0, -31], [32, 3], [-32, -8], [3, 34]];
+  for (const [x, z] of paddies) at(x, z, () => sawah(b));
+  // More gonjong roofs further off, so the kampung goes on beyond the trees.
+  for (const [x, z, size] of [[-22, -33, 1], [19, -36, 1.15], [36, -12, 0.9], [-36, 8, 1], [27, 29, 0.9], [-20, 33, 1.05]]) {
+    at(x, z, () => b.group({ s: size }, () => distantGadang(b)));
+  }
+
+  // Two ranges of hills, the farther one paler, for depth; then the forest line.
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2 + random() * 0.2;
-    const r = 52 + random() * 10;
-    b.blob(9 + random() * 7, i % 2 ? "#6f9e62" : "#5f8f5c", { p: [Math.sin(a) * r, -3, Math.cos(a) * r], s: [1.5, 0.75, 1.5] }, 1);
+    const r = 54 + random() * 5;
+    b.blob(7 + random() * 4, i % 2 ? "#5f8f4c" : "#6b9c52", { p: [Math.sin(a) * r, -2.5, Math.cos(a) * r], s: [1.5, 0.6, 1.5] }, 1);
+  }
+  for (let i = 0; i < 14; i++) {
+    const a = ((i + 0.5) / 14) * Math.PI * 2 + random() * 0.2;
+    const r = 68 + random() * 5;
+    b.blob(10 + random() * 5, i % 2 ? "#86a58a" : "#7b9a8d", { p: [Math.sin(a) * r, -3, Math.cos(a) * r], s: [1.4, 0.85, 1.4] }, 1);
   }
   for (let i = 0; i < 60; i++) {
     const a = random() * Math.PI * 2;
     const r = 28 + random() * 12;
     const size = 1 + random() * 1.3;
+    // No trees standing in the paddies.
+    if (paddies.some(([x, z]) => Math.hypot(Math.sin(a) * r - x, Math.cos(a) * r - z) < 13)) continue;
     b.cylinder(0.15, 0.2, size, "#6d4a2f", { p: [Math.sin(a) * r, size / 2, Math.cos(a) * r] }, 5);
     b.blob(size, i % 2 ? "#3f7f3a" : "#4d8c3f", { p: [Math.sin(a) * r, size * 1.6, Math.cos(a) * r] });
   }

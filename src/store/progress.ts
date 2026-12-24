@@ -5,7 +5,7 @@ import { LEVELS } from "@/config/adventure";
 import { OPPONENTS, type OpponentId } from "@/config/opponents";
 
 interface ProgressState {
-  /** Champions beaten, in order: 0–8. */
+  /** Champions beaten, in order: 0–10. */
   beaten: number;
   /** Rudi Kaluang beaten on Impossible. */
   impossible: boolean;
@@ -33,7 +33,16 @@ export const useProgress = create<ProgressState>()(
       completeLevel: (level, stars) => set((s) => ({ stars: s.stars.map((v, i) => (i === level ? Math.max(v, stars) : v)) })),
       finishTutorial: () => set({ tutorialDone: true }),
     }),
-    { name: "permainan-jadoel:progress:v1", skipHydration: true },
+    {
+      name: "permainan-jadoel:progress:v1",
+      skipHydration: true,
+      version: 1,
+      // Darian and Dalan joined before Da Ki Katuntang: keep earlier victories where they were.
+      migrate: (saved, version) => {
+        const state = saved as ProgressState;
+        return version < 1 && state.beaten >= 7 ? { ...state, beaten: state.beaten + 2 } : state;
+      },
+    },
   ),
 );
 

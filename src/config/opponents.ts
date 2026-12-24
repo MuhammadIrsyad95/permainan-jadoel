@@ -1,4 +1,4 @@
-/** The eight kampung champions, in the order they must be beaten. */
+/** The ten kampung champions, in the order they must be beaten. */
 import type { CharacterLook } from "./character";
 import type { ShooterId } from "./marbles";
 
@@ -22,7 +22,7 @@ export interface AiProfile {
   roam: number;
 }
 
-export type OpponentId = "pikri" | "rizkan" | "fahmi" | "hamdi" | "daar" | "daim" | "dakikatuntang" | "rudikaluang";
+export type OpponentId = "pikri" | "rizkan" | "fahmi" | "hamdi" | "daar" | "daim" | "darian" | "dalan" | "dakikatuntang" | "rudikaluang";
 
 export interface Opponent {
   id: OpponentId;
@@ -104,6 +104,28 @@ export const OPPONENTS: readonly Opponent[] = [
     shooter: "matakucing",
     ai: { candidates: 60, bank: 0.3, aimError: 0.015, powerError: 0.035, lapse: 0.035, caution: 3, strategy: 0.75, roam: 3.2 },
     skills: { bidikan: 4, tenaga: 5, pantulan: 4, strategi: 4, ketenangan: 4 },
+  },
+  {
+    id: "darian",
+    name: "Darian",
+    title: "Sesepuh Kelereng",
+    style: "Puluhan tahun main. Jarang salah, tahu kapan bertahan.",
+    look: { outfit: "pramuka", hair: "poni", hat: "peci", skin: "#9c6440" },
+    height: 1.22,
+    shooter: "bening",
+    ai: { candidates: 85, bank: 0.35, aimError: 0.0095, powerError: 0.024, lapse: 0.02, caution: 4, strategy: 0.9, roam: 3.2 },
+    skills: { bidikan: 5, tenaga: 4, pantulan: 4, strategi: 5, ketenangan: 5 },
+  },
+  {
+    id: "dalan",
+    name: "Dalan",
+    title: "Sesepuh Kelereng",
+    style: "Puluhan tahun main. Jarang salah, tahu kapan bertahan.",
+    look: { outfit: "pramuka", hair: "poni", hat: "peci", skin: "#9c6440" },
+    height: 1.22,
+    shooter: "bening",
+    ai: { candidates: 85, bank: 0.35, aimError: 0.0095, powerError: 0.024, lapse: 0.02, caution: 4, strategy: 0.9, roam: 3.2 },
+    skills: { bidikan: 5, tenaga: 4, pantulan: 4, strategi: 5, ketenangan: 5 },
   },
   {
     id: "dakikatuntang",

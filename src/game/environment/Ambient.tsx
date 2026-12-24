@@ -6,11 +6,12 @@ import * as THREE from "three";
 import { QUALITY_PRESETS } from "@/config/quality";
 import { Kid, type Motion } from "@/game/characters/Kid";
 import { controls } from "@/game/controls/controlState";
+import { radialTexture } from "@/game/environment/textures";
 import { playChirp } from "@/lib/audio";
 import { useGame } from "@/store/game";
 import { useQualityLevel } from "@/store/settings";
 
-const SKY_COLORS = { top: "#4f9be8", horizon: "#ffe2b0" };
+const SKY_COLORS = { top: "#5b86c8", horizon: "#ffc57c" };
 /** Multiplied over the sky as Magrib approaches. */
 const NOON = new THREE.Color("#ffffff");
 const DUSK = new THREE.Color("#b0649a");
@@ -45,6 +46,23 @@ function Sky() {
   );
 }
 
+/** The low afternoon sun behind the mountains, with a soft halo. */
+function Sun() {
+  const halo = useMemo(() => radialTexture("rgba(255,214,130,0.85)", "rgba(255,170,90,0)", 0.08), []);
+  useEffect(() => () => halo.dispose(), [halo]);
+  return (
+    <group position={[-6, 17, -78]}>
+      <mesh>
+        <circleGeometry args={[3.6, 28]} />
+        <meshBasicMaterial color="#fff0bd" fog={false} />
+      </mesh>
+      <sprite scale={[30, 30, 1]}>
+        <spriteMaterial map={halo} transparent depthWrite={false} fog={false} />
+      </sprite>
+    </group>
+  );
+}
+
 function Clouds() {
   const ref = useRef<THREE.Group>(null);
   useFrame((_, delta) => {
@@ -64,7 +82,7 @@ function Clouds() {
             ].map(([x, y, r], j) => (
               <mesh key={j} position={[x, y, 0]} scale={[1, 0.62, 0.7]}>
                 <icosahedronGeometry args={[r, 1]} />
-                <meshBasicMaterial color="#fff6ea" fog={false} />
+                <meshBasicMaterial color="#ffe3c4" fog={false} />
               </mesh>
             ))}
           </group>
@@ -185,6 +203,7 @@ export function Ambient() {
   return (
     <group>
       <Sky />
+      <Sun />
       <Clouds />
       <BirdSong />
       <Kite position={[-9, 9.5, -22]} color="#e53935" phase={0} />
