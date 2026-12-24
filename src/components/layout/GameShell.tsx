@@ -11,6 +11,7 @@ import { MainMenu } from "@/components/screens/MainMenu";
 import { MatchSetup } from "@/components/screens/MatchSetup";
 import { OnlineLobby, WaitingRoom } from "@/components/screens/OnlineLobby";
 import { PetakHud } from "@/components/screens/PetakHud";
+import { ParokScreen } from "@/components/screens/parok/ParokScreen";
 import { AdventureScreen } from "@/components/screens/AdventureScreen";
 import { ChallengeScreen } from "@/components/screens/ChallengeScreen";
 import { GameOver } from "@/components/screens/GameOver";
@@ -19,6 +20,7 @@ import { HelpModal } from "@/components/screens/Help";
 import { ModeScreen } from "@/components/screens/ModeScreen";
 import { PauseMenu, RotateHint } from "@/components/screens/Overlays";
 import { Tutorial } from "@/components/screens/Tutorial";
+import { GamePicker } from "@/components/screens/GamePicker";
 import { SelectGame } from "@/components/screens/SelectGame";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { detectQuality } from "@/hooks/useDevice";
@@ -102,7 +104,7 @@ export function GameShell() {
           {screen === "challenge" && <ChallengeScreen />}
           {screen === "adventure" && <AdventureScreen />}
           {screen === "hall" && <HallScreen />}
-          {screen === "select" && FEATURES.otherGames && <SelectGame />}
+          {screen === "select" && (FEATURES.otherGames ? <SelectGame /> : <GamePicker />)}
           {screen === "character" && <CharacterScreen />}
           {screen === "settings" && <SettingsScreen />}
           {screen === "about" && <AboutScreen />}
@@ -110,6 +112,7 @@ export function GameShell() {
           {screen === "lobby" && <OnlineLobby />}
           {screen === "room" && <WaitingRoom />}
           {screen === "petak" && <PetakHud />}
+          {screen === "parok" && <ParokScreen />}
           {screen === "game" && (
             <>
               <Hud />

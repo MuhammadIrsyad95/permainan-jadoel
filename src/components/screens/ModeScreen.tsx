@@ -57,7 +57,7 @@ export function ModeScreen() {
   const done = useProgress((s) => s.stars.filter((v) => v > 0).length);
 
   return (
-    <Panel title="Kelereng" onBack={() => go("menu")}>
+    <Panel title="Kelereng" onBack={() => go("select")}>
       <div className="grid gap-3 sm:grid-cols-3">
         <ModeCard
           title="Tantangan Para Jagoan"

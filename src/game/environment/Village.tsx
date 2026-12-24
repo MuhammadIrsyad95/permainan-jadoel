@@ -115,7 +115,8 @@ function Boundary({ shape }: { shape: Shape }) {
   );
 }
 
-export function Village({ shape }: { shape: Shape }) {
+/** `shape` is the marble field's boundary; leave it out for games without one. */
+export function Village({ shape }: { shape?: Shape }) {
   const preset = QUALITY_PRESETS[useQualityLevel()];
   const village = useMemo(() => buildVillage(), []);
   const textures = useMemo(
@@ -167,7 +168,7 @@ export function Village({ shape }: { shape: Shape }) {
       <mesh geometry={village.geometry} castShadow receiveShadow>
         <meshLambertMaterial vertexColors flatShading />
       </mesh>
-      <Boundary shape={shape} />
+      {shape && <Boundary shape={shape} />}
       {village.signs.map((sign) => (
         <SignBoard key={sign.text} sign={sign} />
       ))}

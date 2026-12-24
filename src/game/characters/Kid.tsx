@@ -1,17 +1,35 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { OUTFITS, type CharacterLook } from "@/config/character";
 import { radialTexture } from "@/game/environment/textures";
 
-export type Motion = "idle" | "walk" | "crouch" | "cheer" | "sit";
+export type Motion = "idle" | "walk" | "crouch" | "cheer" | "sit" | "throw";
+
+/** The right arm while throwing: swing (negative is forward) and reach away from the body. */
+export interface ArmPose {
+  swing: number;
+  spread: number;
+}
 
 const damp = THREE.MathUtils.damp;
 
 /** Stylised low-poly child, about 1.6 units tall, facing +z. */
-export function Kid({ look, motion }: { look: CharacterLook; motion: RefObject<Motion> }) {
+export function Kid({
+  look,
+  motion,
+  arm,
+  grip,
+}: {
+  look: CharacterLook;
+  motion: RefObject<Motion>;
+  /** Drives the right arm directly in the "throw" motion. */
+  arm?: RefObject<ArmPose>;
+  /** Held in the right hand. */
+  grip?: ReactNode;
+}) {
   const outfit = OUTFITS[look.outfit];
   const hips = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
@@ -30,7 +48,7 @@ export function Kid({ look, motion }: { look: CharacterLook; motion: RefObject<M
     const breathe = Math.sin(t * 2.2);
 
     const hipY =
-      mode === "crouch" ? 0.29 : mode === "sit" ? 0.56 : mode === "cheer" ? 0.56 + Math.abs(Math.sin(t * 8)) * 0.18 : 0.56;
+      mode === "throw" ? 0.4 : mode === "crouch" ? 0.29 : mode === "sit" ? 0.56 : mode === "cheer" ? 0.56 + Math.abs(Math.sin(t * 8)) * 0.18 : 0.56;
     const hip = hips.current;
     if (hip) hip.position.y = damp(hip.position.y, hipY + (mode === "walk" ? Math.abs(stride) * 0.04 : 0), 14, delta);
 
@@ -44,7 +62,13 @@ export function Kid({ look, motion }: { look: CharacterLook; motion: RefObject<M
     for (const i of [0, 1]) {
       const side = i === 0 ? -1 : 1;
       const swing = stride * side;
-      if (mode === "crouch") {
+      if (mode === "throw") {
+        // Left foot forward, knees soft, the free arm out for balance.
+        bend(thighs[i], i === 1 ? -0.95 : 0.1, side * 0.1);
+        bend(knees[i], i === 1 ? 1.1 : 0.8);
+        if (i === 1) bend(arms[i], -0.6, 0.7);
+        else if (arm && arms[0].current) arms[0].current.rotation.set(arm.current.swing, 0, -arm.current.spread);
+      } else if (mode === "crouch") {
         bend(thighs[i], -1.4, side * 0.12);
         bend(knees[i], 2.2);
         bend(arms[i], i === 0 ? -1.25 : -0.7, side * 0.12);
@@ -63,7 +87,7 @@ export function Kid({ look, motion }: { look: CharacterLook; motion: RefObject<M
       }
     }
 
-    bend(torso, mode === "crouch" ? 0.4 : mode === "walk" ? 0.08 : 0);
+    bend(torso, mode === "throw" ? 0.45 : mode === "crouch" ? 0.4 : mode === "walk" ? 0.08 : 0);
     if (torso.current) torso.current.scale.y = 1 + breathe * 0.012;
     const headGroup = head.current;
     if (headGroup) {
@@ -153,6 +177,7 @@ export function Kid({ look, motion }: { look: CharacterLook; motion: RefObject<M
                 <sphereGeometry args={[0.065, 8, 8]} />
                 {skin}
               </mesh>
+              {i === 0 && grip && <group position-y={-0.38}>{grip}</group>}
             </group>
           ))}
 

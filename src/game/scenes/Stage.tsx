@@ -20,6 +20,7 @@ import { PerformanceGovernor } from "./PerformanceGovernor";
 const KelerengScene = lazy(() => import("./KelerengScene"));
 const OnlineKelerengScene = lazy(() => import("./OnlineKelerengScene"));
 const PetakScene = lazy(() => import("./PetakScene"));
+const ParokScene = lazy(() => import("@/game/parok/ParokScene"));
 
 /** Golden hour: warm, but bright enough to read every marble. */
 const DAY = { sky: new THREE.Color("#ffcd85"), fog: new THREE.Color("#f2c28c"), sun: new THREE.Color("#ffc57a"), air: new THREE.Color("#d5e2ff") };
@@ -128,6 +129,14 @@ export default function Stage({ onReady }: { onReady: () => void }) {
         <Suspense fallback={null}>
           <PetakScene />
         </Suspense>
+      ) : screen === "parok" ? (
+        <>
+          <Village />
+          <Ambient />
+          <Suspense fallback={null}>
+            <ParokScene />
+          </Suspense>
+        </>
       ) : (
         <>
           <Village shape={stage.shape} />

@@ -1,9 +1,8 @@
 "use client";
 
-import { Crown, Gamepad2, Info, Maximize, Play, Settings, Shirt } from "lucide-react";
+import { Crown, Info, Maximize, Play, Settings, Shirt } from "lucide-react";
 import { AccountBar } from "@/components/screens/AccountUi";
 import { Button, IconButton } from "@/components/ui/Button";
-import { FEATURES } from "@/config/features";
 import { useFullscreen } from "@/hooks/useDevice";
 import { useGame } from "@/store/game";
 
@@ -28,14 +27,9 @@ export function MainMenu() {
       <div className="flex min-h-full flex-col items-center justify-center gap-5 p-4 landscape:items-start landscape:pl-[6vw] short:gap-2">
         <Logo />
         <nav className="animate-rise flex w-full max-w-xs flex-col gap-2.5 short:max-w-md short:flex-row short:flex-wrap">
-          <Button variant="primary" className="py-3 text-xl short:w-full short:py-1.5" onClick={() => go("modes")}>
-            <Play className="size-6 fill-current" /> Main Kelereng
+          <Button variant="primary" className="py-4 text-2xl short:w-full short:py-2" onClick={() => go("select")}>
+            <Play className="size-7 fill-current" /> MAIN GAME
           </Button>
-          {FEATURES.otherGames && (
-            <Button className="short:flex-1" onClick={() => go("select")}>
-              <Gamepad2 className="size-5" /> Pilih Permainan
-            </Button>
-          )}
           <Button className="short:flex-1" onClick={() => go("hall")}>
             <Crown className="size-5" /> Hall of Fame
           </Button>

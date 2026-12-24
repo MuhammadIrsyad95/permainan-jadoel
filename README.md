@@ -16,6 +16,10 @@ Fokus saat ini: **Kelereng**. Permainan lain dan room online disembunyikan dari 
 
 Dibuat oleh **Muhammad Irsyad** · <https://github.com/MuhammadIrsyad95> · <https://github.com/MuhammadIrsyad95/permainan-jadoel>
 
+## Parok-Parok
+
+Permainan kartu dari Guguak Tinggi, Sumatera Barat: tekan, tarik ke belakang, dan lepas untuk melempar kolok (pecahan keramik berbentuk D) dari jarak 6 meter guna melepaskan kartu dari kotak. Kartu hanya boleh diambil kalau seluruhnya di luar garis dan tidak lagi tersambung dengan tumpukan. Aturan ada di `src/shared/parok/`, adegan 3D di `src/game/parok/`.
+
 ## Menjalankan di Windows
 
 Butuh Node.js 20.9 atau lebih baru (proyek ini diuji dengan Node 24).

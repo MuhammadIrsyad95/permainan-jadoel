@@ -22,6 +22,7 @@ export type Screen =
   | "lobby"
   | "room"
   | "petak"
+  | "parok"
   | "profile"
   | "leaderboard";
 /** aim: waiting for a shot · rolling: marbles in motion · over: results */
