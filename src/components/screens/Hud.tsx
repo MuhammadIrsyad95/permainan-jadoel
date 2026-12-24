@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Maximize, Minimize, Pause, Volume2, VolumeX } from "lucide-react";
+import { CircleHelp, Eye, Maximize, Minimize, Pause, Sunset, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/Button";
 import { controls } from "@/game/controls/controlState";
@@ -15,7 +15,8 @@ function Scoreboard() {
   const match = useGame((s) => s.match);
   const versus = match.mode === "versus";
   const online = useGame((s) => s.online);
-  const label = (i: number) => (i === (online?.seat ?? 0) ? "Kamu" : (online?.names[i] ?? "Udin"));
+  const rivalName = useGame((s) => s.rivalName);
+  const label = (i: number) => (i === (online?.seat ?? 0) ? "Kamu" : (online?.names[i] ?? rivalName));
   return (
     <div className="flex gap-2">
       {match.players.map((player, i) => {
@@ -29,7 +30,7 @@ function Scoreboard() {
             }`}
           >
             <p className="text-[10px] font-extrabold text-wood/70 uppercase">
-              {versus ? label(i) : "Skor"}
+              {versus ? label(i) : match.goal ? `Skor · target ${match.goal}` : "Skor"}
               {versus && active && <span className="text-[#e8650c]"> ● giliran</span>}
             </p>
             <p className="font-display text-2xl leading-none text-wood">{player.score}</p>
@@ -42,6 +43,25 @@ function Scoreboard() {
         <p className="font-display text-2xl leading-none">{match.targets.length}</p>
       </div>
     </div>
+  );
+}
+
+/** Aiming time left before Magrib, in versus matches against the computer. */
+function MatchClock() {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setLeft(Math.ceil(controls.clockMs / 1000)), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const versus = useGame((s) => s.match.mode === "versus" && !s.match.over && !s.online);
+  if (!versus) return null;
+  return (
+    <p
+      data-testid="match-clock"
+      className={`font-display flex w-fit items-center gap-1 rounded-full px-3 py-0.5 text-sm text-white ${left <= 30 ? "bg-[#c62828]" : "bg-black/45"}`}
+    >
+      <Sunset className="size-4" /> {left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Magrib"}
+    </p>
   );
 }
 
@@ -102,9 +122,11 @@ export function Hud() {
   const set = useSettings((s) => s.set);
   const fullscreen = useFullscreen();
   const touch = useIsTouch();
+  const rivalName = useGame((s) => s.rivalName);
+  const setHelp = useGame((s) => s.setHelp);
 
   const hint = waiting
-    ? `${online ? online.names[turn] : "Udin"} sedang membidik…`
+    ? `${online ? online.names[turn] : rivalName} sedang membidik…`
     : phase === "rolling"
       ? "Kelereng menggelinding…"
       : touch
@@ -114,8 +136,14 @@ export function Hud() {
   return (
     <div className="safe-area pointer-events-none absolute inset-0 select-none">
       <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-        <Scoreboard />
+        <div className="flex flex-col gap-1.5">
+          <Scoreboard />
+          <MatchClock />
+        </div>
         <div className="flex flex-wrap justify-end gap-2">
+          <IconButton label="Bantuan" onClick={() => setHelp(true)}>
+            <CircleHelp className="size-5" />
+          </IconButton>
           <IconButton label="Ganti kamera" onClick={toggleView}>
             <Eye className="size-5" />
           </IconButton>

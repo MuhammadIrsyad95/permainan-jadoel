@@ -11,10 +11,18 @@ import { MainMenu } from "@/components/screens/MainMenu";
 import { MatchSetup } from "@/components/screens/MatchSetup";
 import { OnlineLobby, WaitingRoom } from "@/components/screens/OnlineLobby";
 import { PetakHud } from "@/components/screens/PetakHud";
-import { GameOver, PauseMenu, RotateHint } from "@/components/screens/Overlays";
+import { AdventureScreen } from "@/components/screens/AdventureScreen";
+import { ChallengeScreen } from "@/components/screens/ChallengeScreen";
+import { GameOver } from "@/components/screens/GameOver";
+import { HallScreen } from "@/components/screens/HallScreen";
+import { HelpModal } from "@/components/screens/Help";
+import { ModeScreen } from "@/components/screens/ModeScreen";
+import { PauseMenu, RotateHint } from "@/components/screens/Overlays";
+import { Tutorial } from "@/components/screens/Tutorial";
 import { SelectGame } from "@/components/screens/SelectGame";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { detectQuality } from "@/hooks/useDevice";
+import { FEATURES } from "@/config/features";
 import { controls } from "@/game/controls/controlState";
 import { setSoundEnabled } from "@/lib/audio";
 import { startAccount } from "@/lib/firebase/account";
@@ -22,6 +30,7 @@ import { resume } from "@/net/session";
 import { useAccount } from "@/store/account";
 import { netData, useOnline } from "@/store/online";
 import { useGame } from "@/store/game";
+import { useProgress } from "@/store/progress";
 import { useSettings } from "@/store/settings";
 
 // Three.js needs the browser, and is split into its own chunk.
@@ -32,6 +41,8 @@ export function GameShell() {
   const phase = useGame((s) => s.phase);
   const paused = useGame((s) => s.paused);
   const matchId = useGame((s) => s.matchId);
+  const helpOpen = useGame((s) => s.helpOpen);
+  const tutorial = useGame((s) => s.setup.kind === "tutorial");
   const sound = useSettings((s) => s.sound);
   const showFps = useSettings((s) => s.showFps);
   const needsNickname = useAccount((s) => s.needsNickname);
@@ -41,7 +52,7 @@ export function GameShell() {
   useKeyboard();
 
   useEffect(() => {
-    void Promise.resolve(useSettings.persist.rehydrate()).then(() => {
+    void Promise.all([useSettings.persist.rehydrate(), useProgress.persist.rehydrate()]).then(() => {
       useSettings.getState().set({ autoLevel: detectQuality() });
       setHydrated(true);
       // After rehydration, so a saved nickname is not overwritten by stored defaults.
@@ -49,7 +60,10 @@ export function GameShell() {
       // Invite link: ?game=kelereng&room=CODE
       const params = new URLSearchParams(window.location.search);
       const invite = params.get("room");
-      if (invite) {
+      if (!FEATURES.onlineVs && !FEATURES.otherGames) {
+        // Online play is hidden for now: invite links open the main menu.
+        if (invite) window.history.replaceState(null, "", window.location.pathname);
+      } else if (invite) {
         useOnline.setState({
           game: params.get("game") === "petak" ? "petak" : "kelereng",
           invite: invite.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
@@ -84,7 +98,11 @@ export function GameShell() {
           {screen === "menu" && needsNickname && <NicknamePrompt />}
           {screen === "profile" && <ProfileScreen />}
           {screen === "leaderboard" && <LeaderboardScreen />}
-          {screen === "select" && <SelectGame />}
+          {screen === "modes" && <ModeScreen />}
+          {screen === "challenge" && <ChallengeScreen />}
+          {screen === "adventure" && <AdventureScreen />}
+          {screen === "hall" && <HallScreen />}
+          {screen === "select" && FEATURES.otherGames && <SelectGame />}
           {screen === "character" && <CharacterScreen />}
           {screen === "settings" && <SettingsScreen />}
           {screen === "about" && <AboutScreen />}
@@ -95,7 +113,9 @@ export function GameShell() {
           {screen === "game" && (
             <>
               <Hud />
-              {phase === "over" && <GameOver />}
+              {tutorial && <Tutorial />}
+              {phase === "over" && !tutorial && <GameOver />}
+              {helpOpen && !paused && <HelpModal />}
               {paused && <PauseMenu />}
               <RotateHint key={matchId} />
             </>

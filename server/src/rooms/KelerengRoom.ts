@@ -4,7 +4,7 @@ import { getShooter } from "../../../src/config/marbles";
 import { createMatch, resolveTurn, type MatchState, type PlayerIndex, type ShotOutcome } from "../../../src/game/marble/rules";
 import { parseAim, type BallsMessage, type KelerengMatchMessage, type RoomPlayer } from "../../../src/shared/protocol";
 import { clampAim, shotFromAim } from "../../../src/shared/shot";
-import { ShotSimulation } from "../kelereng/simulation";
+import { ShotSimulation } from "../../../src/shared/kelereng/simulation";
 import { distinctAccounts, recordResults, type Participant } from "../results";
 import { GameRoom } from "./GameRoom";
 
@@ -132,13 +132,7 @@ export class KelerengRoom extends GameRoom {
     if (!sim) return;
     this.publishBalls();
     // Remember where every marble came to rest.
-    this.match = {
-      ...this.match,
-      targets: this.match.targets.map((target) => {
-        const p = sim.targets.get(target.id)?.body.translation();
-        return p ? { ...target, x: p.x, z: p.z } : target;
-      }),
-    };
+    this.match = { ...this.match, targets: sim.restingTargets(this.match.targets) };
     const outcome = sim.outcome();
     sim.dispose();
     this.simulation = null;

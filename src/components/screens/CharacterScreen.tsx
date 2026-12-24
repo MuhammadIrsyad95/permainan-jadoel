@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Panel, Segmented } from "@/components/ui/Panel";
-import { HAIRS, HATS, OUTFITS, SKINS, type CharacterLook, type HairId, type HatId, type OutfitId } from "@/config/character";
+import { HAIRS, HATS, OUTFITS, PLAYER_HATS, PLAYER_OUTFITS, SKINS, type CharacterLook, type HairId, type HatId, type OutfitId } from "@/config/character";
 import { useGame } from "@/store/game";
 import { useSettings } from "@/store/settings";
 
@@ -24,7 +24,7 @@ export function CharacterScreen() {
           <Segmented
             value={look.outfit}
             onChange={(outfit: OutfitId) => update({ outfit })}
-            options={(Object.keys(OUTFITS) as OutfitId[]).map((value) => ({ value, label: OUTFITS[value].label }))}
+            options={PLAYER_OUTFITS.map((value) => ({ value, label: OUTFITS[value].label }))}
           />
         </div>
         <div>
@@ -33,7 +33,7 @@ export function CharacterScreen() {
         </div>
         <div>
           <h3 className="font-display mb-1 text-wood">Topi</h3>
-          <Segmented value={look.hat} onChange={(hat: HatId) => update({ hat })} options={toOptions(HATS)} />
+          <Segmented value={look.hat} onChange={(hat: HatId) => update({ hat })} options={PLAYER_HATS.map((value) => ({ value, label: HATS[value] }))} />
         </div>
         <div>
           <h3 className="font-display mb-1 text-wood">Warna kulit</h3>

@@ -1,4 +1,5 @@
 import { ARENA } from "@/config/arena";
+import { STAGES, type Stage } from "@/config/stages";
 
 /**
  * Values that change every frame. Kept outside React so that moving, aiming and
@@ -8,6 +9,10 @@ export const controls = {
   /** Where the active character stands, in polar coordinates around the circle. */
   standAngle: 0,
   standRadius: 4.3,
+  /** Limits and ground of the field being played. */
+  standMin: STAGES.halaman.standMin,
+  standMax: STAGES.halaman.standMax,
+  deceleration: STAGES.halaman.deceleration,
   /** Aim relative to "straight at the centre", radians. */
   aimOffset: 0,
   power: 0,
@@ -22,11 +27,20 @@ export const controls = {
   keys: new Set<string>(),
   /** Frames per second, sampled by the scene. */
   fps: 0,
+  /** Aiming time left before Magrib, milliseconds; 0 when no clock runs. */
+  clockMs: 0,
+  /** 0 = warm afternoon, 1 = Magrib. Drives the light and sky. */
+  dusk: 0,
 };
 
-export function resetControls() {
+export function resetControls(stage: Stage = STAGES.halaman) {
+  controls.standMin = stage.standMin;
+  controls.standMax = stage.standMax;
+  controls.deceleration = stage.deceleration;
   controls.standAngle = 0;
-  controls.standRadius = 4.3;
+  controls.standRadius = stage.standMin + 0.6;
+  controls.clockMs = 0;
+  controls.dusk = 0;
   controls.joystick.x = 0;
   controls.joystick.y = 0;
   controls.keys.clear();

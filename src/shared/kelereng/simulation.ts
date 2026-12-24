@@ -1,14 +1,17 @@
 /**
- * Authoritative marble physics. The colliders and constants mirror the ones the
- * browser uses for offline play (Arena.tsx / MarbleBody.tsx).
+ * The one marble physics simulation: offline play, the AI, the online server and
+ * Hall of Fame validation all run this file, so every shot obeys the same rules.
  */
 import RAPIER from "@dimforge/rapier3d-compat";
-import { ARENA, PHYSICS, ROCKS, WALL_SEGMENTS } from "../../../src/config/arena";
-import type { ShooterSpec } from "../../../src/config/marbles";
-import type { ShotCommand, ShotOutcome, TargetMarble } from "../../../src/game/marble/rules";
-import { applyRollingResistance } from "../../../src/shared/rolling";
+import { ARENA, PHYSICS, WALL_SEGMENTS } from "../../config/arena";
+import type { ShooterSpec } from "../../config/marbles";
+import { insideShape, STAGES, type Stage } from "../../config/stages";
+import type { ShotCommand, ShotOutcome, TargetMarble } from "../../game/marble/rules";
+import { applyRollingResistance } from "../rolling";
+import { quantize } from "../shot";
 
-export const initPhysics = () => RAPIER.init();
+let ready: Promise<void> | null = null;
+export const initPhysics = () => (ready ??= RAPIER.init());
 
 export interface StepEvents {
   /** Marble-on-marble hits, each 0..1. */
@@ -16,7 +19,7 @@ export interface StepEvents {
   knocked: number;
 }
 
-interface Ball {
+export interface Ball {
   body: RAPIER.RigidBody;
   radius: number;
 }
@@ -32,7 +35,12 @@ export class ShotSimulation {
   private time = 0;
   private still = 0;
 
-  constructor(targets: TargetMarble[], shooter: ShooterSpec, shot: ShotCommand) {
+  constructor(
+    targets: TargetMarble[],
+    shooter: ShooterSpec,
+    shot: ShotCommand,
+    private stage: Stage = STAGES.halaman,
+  ) {
     this.world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
     this.world.timestep = PHYSICS.timeStep;
     this.buildArena();
@@ -42,15 +50,22 @@ export class ShotSimulation {
     }
 
     const speed = PHYSICS.minShotSpeed + shot.power * (shooter.maxSpeed - PHYSICS.minShotSpeed);
-    const vx = Math.sin(shot.heading) * speed;
-    const vz = Math.cos(shot.heading) * speed;
-    this.shooter = this.addBall(shot.originX, shooter.radius + 0.01, shot.originZ, shooter.radius, shooter.density);
+    const vx = quantize(Math.sin(shot.heading) * speed);
+    const vz = quantize(Math.cos(shot.heading) * speed);
+    this.shooter = this.addBall(
+      quantize(shot.originX),
+      shooter.radius + 0.01,
+      quantize(shot.originZ),
+      shooter.radius,
+      shooter.density,
+    );
     this.shooter.body.setLinvel({ x: vx, y: 0, z: vz }, true);
     // Start already rolling instead of skidding.
     this.shooter.body.setAngvel({ x: vz / shooter.radius, y: 0, z: -vx / shooter.radius }, true);
   }
 
   private buildArena() {
+    // Dirt barely bounces, whatever lands on it.
     const ground = RAPIER.ColliderDesc.cuboid(30, 0.5, 30)
       .setTranslation(0, -0.5, 0)
       .setFriction(0.7)
@@ -64,15 +79,22 @@ export class ShotSimulation {
       const r = ARENA.wallRadius + 0.15;
       this.world.createCollider(
         RAPIER.ColliderDesc.cuboid(segment / 2 + 0.05, 1.5, 0.15)
-          .setTranslation(Math.sin(a) * r, 1.5, Math.cos(a) * r)
-          .setRotation({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) })
+          .setTranslation(quantize(Math.sin(a) * r), 1.5, quantize(Math.cos(a) * r))
+          .setRotation({ x: 0, y: quantize(Math.sin(a / 2)), z: 0, w: quantize(Math.cos(a / 2)) })
           .setRestitution(0.4),
       );
     }
-    for (const rock of ROCKS) {
-      this.world.createCollider(
-        RAPIER.ColliderDesc.cylinder(0.3, rock.r * 0.9).setTranslation(rock.x, 0.3, rock.z).setRestitution(0.55),
-      );
+    for (const item of this.stage.obstacles) {
+      const desc =
+        item.kind === "log"
+          ? RAPIER.ColliderDesc.cuboid(item.halfX, 0.2, item.halfZ).setRotation({
+              x: 0,
+              y: quantize(Math.sin(item.angle / 2)),
+              z: 0,
+              w: quantize(Math.cos(item.angle / 2)),
+            })
+          : RAPIER.ColliderDesc.cylinder(0.3, item.r * 0.9);
+      this.world.createCollider(desc.setTranslation(item.x, item.kind === "log" ? 0.2 : 0.3, item.z).setRestitution(0.55));
     }
   }
 
@@ -84,6 +106,7 @@ export class ShotSimulation {
         .setAngularDamping(0.3)
         .setCcdEnabled(true),
     );
+    // Glass is slippery: more friction makes a spinning shooter climb over what it hits.
     const collider = this.world.createCollider(
       RAPIER.ColliderDesc.ball(radius)
         .setDensity(density)
@@ -103,14 +126,26 @@ export class ShotSimulation {
     yield* this.targets.values();
   }
 
+  /** Rolling resistance and the lie of the ground, which may differ by patch. */
+  private ground(ball: Ball) {
+    const { x, z } = ball.body.translation();
+    const zone = this.stage.zones.find((p) => Math.hypot(x - p.x, z - p.z) < p.r);
+    applyRollingResistance(ball.body, ball.radius, zone?.deceleration ?? this.stage.deceleration, PHYSICS.timeStep);
+
+    const { slope } = this.stage;
+    if ((!slope.x && !slope.z) || ball.body.isSleeping()) return;
+    const v = ball.body.linvel();
+    // Marbles at rest stay put; only rolling ones drift downhill.
+    if (Math.hypot(v.x, v.z) < 0.25) return;
+    ball.body.setLinvel({ x: v.x + slope.x * PHYSICS.timeStep, y: v.y, z: v.z + slope.z * PHYSICS.timeStep }, true);
+  }
+
   /** Advances one fixed physics step. */
   step(): StepEvents {
     const result: StepEvents = { clacks: [], knocked: 0 };
     if (this.done) return result;
 
-    for (const ball of this.balls()) {
-      applyRollingResistance(ball.body, ball.radius, PHYSICS.rollingDeceleration, PHYSICS.timeStep);
-    }
+    for (const ball of this.balls()) this.ground(ball);
     this.world.step(this.events);
     this.time += PHYSICS.timeStep;
 
@@ -125,7 +160,7 @@ export class ShotSimulation {
 
     for (const [id, ball] of this.targets) {
       const p = ball.body.translation();
-      if (!this.knocked.has(id) && Math.hypot(p.x, p.z) > ARENA.circleRadius) {
+      if (!this.knocked.has(id) && !insideShape(this.stage.shape, p.x, p.z)) {
         this.knocked.add(id);
         result.knocked++;
       }
@@ -141,9 +176,23 @@ export class ShotSimulation {
     return result;
   }
 
+  /** Runs to the end without rendering. */
+  run(): ShotOutcome {
+    while (!this.done) this.step();
+    return this.outcome();
+  }
+
   outcome(): ShotOutcome {
     const p = this.shooter.body.translation();
-    return { knockedIds: [...this.knocked], shooterStayedInside: Math.hypot(p.x, p.z) < ARENA.circleRadius };
+    return { knockedIds: [...this.knocked], shooterStayedInside: insideShape(this.stage.shape, p.x, p.z) };
+  }
+
+  /** The marbles where they are now, so the next shot starts from there. */
+  restingTargets(targets: TargetMarble[]): TargetMarble[] {
+    return targets.map((target) => {
+      const p = this.targets.get(target.id)?.body.translation();
+      return p ? { ...target, x: p.x, z: p.z } : target;
+    });
   }
 
   dispose() {

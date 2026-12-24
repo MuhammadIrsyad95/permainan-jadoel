@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { MarbleLook } from "@/config/marbles";
+import type { Shape } from "@/config/stages";
 import { seeded } from "./builder";
 
 function canvasTexture(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
@@ -43,24 +44,32 @@ export function radialTexture(inner: string, outer: string, solid = 0.25) {
   });
 }
 
-/** A hand-scratched circle, drawn with a stick. `size` is the plane width in units. */
-export function circleLineTexture(radius: number, size: number) {
+/** The boundary scratched with a stick. `size` is the plane width in units. */
+export function boundaryTexture(shape: Shape, size: number) {
   return canvasTexture(1024, 1024, (ctx) => {
     const random = seeded(42);
-    const r = (radius / size) * 1024;
+    const scale = 1024 / size;
+    const path: [number, number][] = [];
+    if (shape.kind === "circle") {
+      for (let i = 0; i < 180; i++) {
+        const a = (i / 180) * Math.PI * 2;
+        path.push([Math.cos(a) * shape.radius, Math.sin(a) * shape.radius]);
+      }
+    } else {
+      shape.points.forEach(([x, z], i) => {
+        const [nx, nz] = shape.points[(i + 1) % shape.points.length];
+        for (let s = 0; s < 40; s++) path.push([x + ((nx - x) * s) / 40, z + ((nz - z) * s) / 40]);
+      });
+    }
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     for (const [color, width, alpha] of [["#6b4524", 16, 0.55], ["#fff6df", 8, 0.95], ["#ffffff", 3, 0.8]] as const) {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.globalAlpha = alpha;
       ctx.beginPath();
-      for (let i = 0; i <= 180; i++) {
-        const a = (i / 180) * Math.PI * 2;
-        const wobble = r + (random() - 0.5) * 3.5;
-        const x = 512 + Math.cos(a) * wobble;
-        const y = 512 + Math.sin(a) * wobble;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      for (const [x, z] of path) {
+        ctx.lineTo(512 + x * scale + (random() - 0.5) * 3.5, 512 + z * scale + (random() - 0.5) * 3.5);
       }
       ctx.closePath();
       ctx.stroke();

@@ -45,10 +45,12 @@ export function TurnActors({
   ref,
   looks,
   specs,
+  heights = [1, 1],
 }: {
   ref: Ref<TurnActorsHandle>;
   looks: [CharacterLook, CharacterLook | null];
   specs: [ShooterSpec, ShooterSpec];
+  heights?: [number, number];
 }) {
   const kid0 = useRef<THREE.Group>(null);
   const kid1 = useRef<THREE.Group>(null);
@@ -134,7 +136,7 @@ export function TurnActors({
         z: oz,
         heading,
         radius: spec.radius,
-        length: charged ? (speed * speed) / (2 * PHYSICS.rollingDeceleration) : 2.2,
+        length: charged ? (speed * speed) / (2 * controls.deceleration) : 2.2,
         targets: ready ? view.targets : [],
       };
 
@@ -172,11 +174,11 @@ export function TurnActors({
         </group>
       ))}
 
-      <group ref={kid0} position={[0, 0, 4.3]}>
+      <group ref={kid0} position={[0, 0, 4.3]} scale={heights[0]}>
         <Kid look={looks[0]} motion={motion0} />
       </group>
       {looks[1] && (
-        <group ref={kid1} position={[4.8, 0, -2.7]}>
+        <group ref={kid1} position={[4.8, 0, -2.7]} scale={heights[1]}>
           <Kid look={looks[1]} motion={motion1} />
         </group>
       )}

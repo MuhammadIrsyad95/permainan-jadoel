@@ -121,7 +121,13 @@ export function Kid({ look, motion }: { look: CharacterLook; motion: RefObject<M
             {shirt}
           </mesh>
           {/* Collar and tie / neckerchief / chest stripe */}
-          {look.outfit === "kaos" ? (
+          {look.outfit === "rudi" ? (
+            <mesh position={[0, 0.09, 0]}>
+              {/* Gold sash */}
+              <cylinderGeometry args={[0.212, 0.212, 0.1, 12]} />
+              {trim}
+            </mesh>
+          ) : look.outfit === "kaos" ? (
             <mesh position={[0, 0.24, 0]}>
               <cylinderGeometry args={[0.206, 0.206, 0.09, 12]} />
               {trim}
@@ -211,6 +217,19 @@ export function Kid({ look, motion }: { look: CharacterLook; motion: RefObject<M
                 <cylinderGeometry args={[0.2, 0.225, 0.14, 16]} />
                 <meshLambertMaterial color="#151515" />
               </mesh>
+            )}
+            {look.hat === "destar" && (
+              <group position={[0, 0.45, -0.01]}>
+                {/* Tied headcloth with a folded peak */}
+                <mesh rotation={[-0.18, 0, 0]} castShadow>
+                  <cylinderGeometry args={[0.235, 0.29, 0.13, 16]} />
+                  {trim}
+                </mesh>
+                <mesh position={[0.08, 0.11, 0.02]} rotation={[0, 0, -0.45]} castShadow>
+                  <coneGeometry args={[0.1, 0.22, 4]} />
+                  {trim}
+                </mesh>
+              </group>
             )}
             {look.hat === "topi" && (
               <group position={[0, 0.37, 0]}>

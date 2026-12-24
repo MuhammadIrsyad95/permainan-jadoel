@@ -16,8 +16,8 @@ import {
 
 /** True when the human player may aim right now. */
 export function canHumanShoot() {
-  const { screen, phase, paused, match, online } = useGame.getState();
-  if (screen !== "game" || phase !== "aim" || paused) return false;
+  const { screen, phase, paused, helpOpen, match, online } = useGame.getState();
+  if (screen !== "game" || phase !== "aim" || paused || helpOpen) return false;
   // Online: only on our own seat's turn. Offline: seat 1 is the bot.
   if (online) return match.turn === online.seat;
   return !(match.mode === "versus" && match.turn === 1);

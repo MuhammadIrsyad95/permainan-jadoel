@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { PHYSICS, ROCKS, WALL_SEGMENTS, ARENA } from "@/config/arena";
+import { PHYSICS } from "@/config/arena";
 import { DEFAULT_LOOK } from "@/config/character";
 import { getShooter, GOLD_LOOK, TARGET_LOOKS } from "@/config/marbles";
 import { controls, resetAim, resetControls } from "@/game/controls/controlState";
@@ -16,6 +16,7 @@ import { playFanfare } from "@/lib/audio";
 import { sendAim, sendShot } from "@/net/session";
 import type { BallsMessage } from "@/shared/protocol";
 import { useGame } from "@/store/game";
+import { roll } from "./roll";
 import { netData, useOnline } from "@/store/online";
 
 /** Show marbles slightly in the past so there are always two updates to blend. */
@@ -31,43 +32,6 @@ function sample(time: number): { a: BallsMessage; b: BallsMessage; t: number } |
   const b = buffer[Math.min(i + 1, buffer.length - 1)];
   const t = b.at === a.at ? 0 : THREE.MathUtils.clamp((time - a.at) / (b.at - a.at), 0, 1);
   return { a: a.data, b: b.data, t };
-}
-
-const axis = new THREE.Vector3();
-
-/** Moves a marble and spins it as if it had rolled there. */
-function roll(group: THREE.Group, x: number, y: number, z: number, radius: number) {
-  const dx = x - group.position.x;
-  const dz = z - group.position.z;
-  const distance = Math.hypot(dx, dz);
-  // A large jump is a reset, not rolling.
-  if (distance > 0.0005 && distance < 1) group.rotateOnWorldAxis(axis.set(dz, 0, -dx).normalize(), distance / radius);
-  group.position.set(x, y, z);
-}
-
-/** The bamboo boundary and rocks; the server holds the matching colliders. */
-function ArenaDecor() {
-  const segment = (Math.PI * 2 * ARENA.wallRadius) / WALL_SEGMENTS;
-  return (
-    <>
-      {Array.from({ length: WALL_SEGMENTS }, (_, i) => {
-        const a = (i / WALL_SEGMENTS) * Math.PI * 2;
-        const r = ARENA.wallRadius + 0.12;
-        return (
-          <mesh key={i} position={[Math.sin(a) * r, 0.11, Math.cos(a) * r]} rotation={[0, a, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.11, 0.11, segment - 0.12, 7]} />
-            <meshLambertMaterial color={i % 2 ? "#b98f4b" : "#a67c3d"} flatShading />
-          </mesh>
-        );
-      })}
-      {ROCKS.map((rock, i) => (
-        <mesh key={i} position={[rock.x, rock.r * 0.35, rock.z]} scale={[1, 0.7, 1]} rotation={[0, i * 1.7, 0]} castShadow>
-          <dodecahedronGeometry args={[rock.r, 0]} />
-          <meshLambertMaterial color="#8f877b" flatShading />
-        </mesh>
-      ))}
-    </>
-  );
 }
 
 export default function OnlineKelerengScene() {
@@ -185,7 +149,6 @@ export default function OnlineKelerengScene() {
 
   return (
     <group>
-      <ArenaDecor />
       {targets.map((marble) => {
         const gold = marble.points > 1;
         return (

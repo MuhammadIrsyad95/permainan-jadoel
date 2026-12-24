@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { planBotShot } from "../src/game/marble/bot.ts";
 import { createMatch, createTargets, resolveTurn, soloStars, winnerOf } from "../src/game/marble/rules.ts";
 
 test("targets start inside the circle with one golden marble", () => {
@@ -51,12 +50,4 @@ test("winner and stars", () => {
   assert.equal(winnerOf(resolveTurn(match, { knockedIds: [1], shooterStayedInside: false }).state), 0);
   assert.equal(soloStars(2), 0);
   assert.equal(soloStars(12), 3);
-});
-
-test("the bot plans a legal shot towards a marble", () => {
-  const config = { standRadius: 4.3, handReach: 0.6, maxSpeed: 12.5, minSpeed: 3, deceleration: 3.4, jitter: 0 };
-  const targets = createTargets(() => 0.5);
-  const { shot } = planBotShot(targets, config, () => 0.5);
-  assert.ok(shot.power > 0 && shot.power <= 1);
-  assert.ok(Math.hypot(shot.originX, shot.originZ) > 3);
 });

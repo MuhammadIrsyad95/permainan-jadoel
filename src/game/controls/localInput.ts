@@ -22,8 +22,8 @@ function walk(delta: number) {
   controls.standAngle += (side * WALK_SPEED * delta) / controls.standRadius;
   controls.standRadius = THREE.MathUtils.clamp(
     controls.standRadius - forward * WALK_SPEED * delta,
-    ARENA.standMin,
-    ARENA.standMax,
+    controls.standMin,
+    controls.standMax,
   );
   controls.aimOffset = THREE.MathUtils.damp(controls.aimOffset, 0, 6, delta);
   return true;

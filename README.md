@@ -4,11 +4,17 @@
 
 Permainan tradisional Indonesia dalam 3D di browser.
 
-| Permainan | Sendiri | Online |
-| --- | --- | --- |
-| Kelereng | Latihan atau lawan bot | 1 lawan 1 |
-| Petak Umpet | Belum ada | 2–8 pemain |
-| Congklak, Engklek, Lompat Tali, Layangan | Belum dibuat | Belum dibuat |
+Fokus saat ini: **Kelereng**. Permainan lain dan room online disembunyikan dari menu, kodenya tetap ada
+(aktifkan lagi lewat [src/config/features.ts](src/config/features.ts)).
+
+| Mode | Isi |
+| --- | --- |
+| Tantangan Para Jagoan | Delapan lawan berurutan: Pikri, Rizkan, Fahmi, Hamdi, Da Ar, Da Im, Da Ki Katuntang, Rudi Kaluang. Setelah menang lawan Rudi, terbuka mode Impossible |
+| Petualangan | Guci, Sikumbang, Rambuti, Tanah Lapang, Lapau Omde |
+| VS Teman | Coming Soon |
+| Latihan Bebas | Sendiri atau lawan Udin |
+
+Dibuat oleh **Muhammad Irsyad** · <https://github.com/MuhammadIrsyad95> · <https://github.com/MuhammadIrsyad95/permainan-jadoel>
 
 ## Menjalankan di Windows
 
@@ -47,12 +53,41 @@ Untuk mencoba di HP pada Wi-Fi yang sama, buka `http://<IP-komputer>:3000`.
 | `npm run build` lalu `npm start` | Versi produksi |
 | `npm run typecheck` | Pemeriksaan TypeScript |
 | `npm run lint` | ESLint |
-| `npm test` | Uji aturan permainan dan server online |
+| `npm test` | Uji aturan, fisika, AI, progres, Hall of Fame, dan server online (perlu Node 24) |
 | `npm run test:firebase` | Uji akun dan Security Rules dengan emulator |
+
+## Kesulitan dan keadilan
+
+Semua mode memakai satu simulasi Rapier ([src/shared/kelereng/simulation.ts](src/shared/kelereng/simulation.ts)).
+Jagoan komputer membayangkan beberapa sentilan dengan simulasi itu, memilih satu, lalu menyentil dengan tangan
+yang tidak sempurna ([src/shared/kelereng/ai.ts](src/shared/kelereng/ai.ts)). Keluarannya sama persis bentuknya
+dengan input pemain (posisi berdiri, arah, tenaga). Watak tiap jagoan ada di
+[src/config/opponents.ts](src/config/opponents.ts), arena di [src/config/stages.ts](src/config/stages.ts), dan
+target level di [src/config/adventure.ts](src/config/adventure.ts).
+
+Progres (jagoan yang dikalahkan, bintang arena, tutorial) disimpan di browser (`localStorage`), belum disinkronkan
+antar perangkat.
+
+## Hall of Fame
+
+Berisi pemain yang mengalahkan Rudi Kaluang. Browser tidak bisa menulisnya:
+
+1. Server Next.js (`/api/ranked/start`) membuat acakan pertandingan dan menyimpannya di `ranked/{uid}`.
+2. Setelah menang, browser hanya mengirim daftar sentilannya (`/api/ranked/submit`).
+3. Server memutar ulang seluruh pertandingan, termasuk sentilan Rudi, lalu menulis `hallOfFame/{uid}` bila pemain
+   benar-benar menang. Tiap tiket hanya bisa dipakai sekali.
+
+Kedua node hanya diakses lewat Admin SDK; [database.rules.json](database.rules.json) yang sudah ada menolak akses
+browser, jadi tidak perlu diubah. Untuk mengaktifkannya, isi `GOOGLE_APPLICATION_CREDENTIALS` (lokal) atau
+`FIREBASE_SERVICE_ACCOUNT` (hosting) untuk server Next.js, lihat [.env.example](.env.example). Tanpa itu game tetap
+jalan dan kemenangan tidak dicatat.
+
+Batasnya: server memastikan pertandingannya sah, bukan bahwa manusia yang membidik. Program yang menghitung sentilan
+terbaik masih bisa menang, dan batas waktu Magrib tidak diperiksa server.
 
 ## Bermain online
 
-1. Pilih **Pilih Permainan**, lalu mode online pada Kelereng atau Petak Umpet.
+1. Room online sedang disembunyikan. Setel `onlineVs` di `src/config/features.ts` menjadi `true`, lalu pilih **VS Teman** (Petak Umpet perlu `otherGames` juga).
 2. Isi nama, lalu cari pemain publik, buat room privat, atau masukkan kode 6 karakter.
 3. Untuk mengundang teman, bagikan kode atau tautan undangan dari ruang tunggu.
 
@@ -99,7 +134,7 @@ Butuh Java 21. `npm run test:firebase` menjalankan emulator Auth dan Database la
 
 ## Cara bermain Kelereng
 
-Keluarkan kelereng dari lingkaran. Kelereng emas bernilai 3 poin, lainnya 1. Jika ada yang keluar dan gacoanmu berhenti di luar lingkaran, kamu menyentil lagi tanpa mengurangi jatah.
+Keluarkan kelereng dari garis. Kelereng emas bernilai 3 poin, lainnya 1. Jika ada yang keluar dan gacoanmu berhenti di luar lingkaran, kamu menyentil lagi tanpa mengurangi jatah.
 
 | Komputer | Aksi |
 | --- | --- |
@@ -108,7 +143,7 @@ Keluarkan kelereng dari lingkaran. Kelereng emas bernilai 3 poin, lainnya 1. Jik
 | Klik kanan | Membatalkan |
 | W A S D | Berjalan mengelilingi lingkaran |
 | Q / E atau ← → | Menggeser bidikan |
-| C / F / Esc / R | Kamera / layar penuh / jeda / ulangi (saat jeda) |
+| H / C / F / Esc / R | Bantuan / kamera / layar penuh / jeda / ulangi (saat jeda) |
 
 Di layar sentuh: geser ke arah berlawanan dari sasaran seperti ketapel lalu lepas, dan gunakan joystick untuk berjalan.
 
@@ -123,14 +158,14 @@ src/
     ui/                 Tombol dan panel
   game/
     scenes/             Stage (canvas), GameWorld (fisika), KelerengScene
-    marble/             rules.ts (aturan murni), bot.ts, kelereng, garis bidik
-    physics/            Tanah, pembatas, batu
-    environment/        Kampung prosedural, tekstur, ayam, layangan
+    marble/             rules.ts (aturan murni), kelereng, garis bidik
+    environment/        Kampung prosedural, arena (StageView), tekstur, ayam, layangan
     characters/         Karakter anak
     camera/  controls/  Kamera dan input
   config/  store/  hooks/  lib/
   net/                  Koneksi ke server game
-  shared/               Protokol dan aturan yang dipakai browser dan server
+  shared/               Protokol, simulasi fisika, AI: dipakai browser dan server
+  server/               Logika Hall of Fame (server Next.js)
 server/                 Server Colyseus (workspace terpisah)
 tests/                  Uji aturan, bot, dan server
 ```

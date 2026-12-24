@@ -2,14 +2,14 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { ARENA } from "@/config/arena";
 import { QUALITY_PRESETS } from "@/config/quality";
+import type { Shape } from "@/config/stages";
 import { useQualityLevel } from "@/store/settings";
 import { seeded } from "./builder";
-import { circleLineTexture, dirtTexture, radialTexture, signTexture } from "./textures";
+import { boundaryTexture, dirtTexture, radialTexture, signTexture } from "./textures";
 import { buildVillage, type Sign } from "./villageGeometry";
 
-function SignBoard({ sign }: { sign: Sign }) {
+export function SignBoard({ sign }: { sign: Sign }) {
   const texture = useMemo(
     () => signTexture(sign.text, sign.width, sign.height, sign.background, sign.color),
     [sign],
@@ -101,7 +101,21 @@ const PEBBLE_COLORS = ["#9d9488", "#b4aa9a", "#877d72", "#c7bca8"];
 const GRASS_SCALE: [number, number] = [0.6, 1.6];
 const PEBBLE_SCALE: [number, number] = [0.4, 0.95];
 
-export function Village() {
+/** Side of the square the boundary is drawn on. */
+const LINE_SIZE = 8;
+
+function Boundary({ shape }: { shape: Shape }) {
+  const texture = useMemo(() => boundaryTexture(shape, LINE_SIZE), [shape]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh rotation-x={-Math.PI / 2} position-y={0.018}>
+      <planeGeometry args={[LINE_SIZE, LINE_SIZE]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} />
+    </mesh>
+  );
+}
+
+export function Village({ shape }: { shape: Shape }) {
   const preset = QUALITY_PRESETS[useQualityLevel()];
   const village = useMemo(() => buildVillage(), []);
   const textures = useMemo(
@@ -109,7 +123,6 @@ export function Village() {
       dirt: dirtTexture(),
       earth: radialTexture("rgba(222,178,122,0.85)", "rgba(222,178,122,0)", 0.55),
       lawn: radialTexture("rgba(110,160,70,0)", "rgba(110,160,70,0.85)", 0.22),
-      line: circleLineTexture(ARENA.circleRadius, ARENA.circleRadius * 2.2),
       shade: radialTexture("rgba(60,35,15,0.45)", "rgba(60,35,15,0)", 0.35),
     }),
     [],
@@ -150,14 +163,11 @@ export function Village() {
           <meshBasicMaterial map={textures.shade} transparent depthWrite={false} />
         </mesh>
       ))}
-      <mesh rotation={flat} position-y={0.018}>
-        <planeGeometry args={[ARENA.circleRadius * 2.2, ARENA.circleRadius * 2.2]} />
-        <meshBasicMaterial map={textures.line} transparent depthWrite={false} />
-      </mesh>
 
       <mesh geometry={village.geometry} castShadow receiveShadow>
         <meshLambertMaterial vertexColors flatShading />
       </mesh>
+      <Boundary shape={shape} />
       {village.signs.map((sign) => (
         <SignBoard key={sign.text} sign={sign} />
       ))}

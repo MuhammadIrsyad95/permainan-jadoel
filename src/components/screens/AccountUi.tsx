@@ -6,6 +6,7 @@ import { Modal } from "@/components/screens/Overlays";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { OUTFITS } from "@/config/character";
+import { FEATURES } from "@/config/features";
 import { fetchLeaderboard, fetchMyStats, resetGuest, retryAccount, saveProfile } from "@/lib/firebase/account";
 import { NAME_MAX } from "@/shared/protocol";
 import type { StoredStats } from "@/shared/stats";
@@ -62,9 +63,12 @@ export function AccountBar() {
         <Button className="flex-1" onClick={() => go("profile")}>
           <User className="size-5" /> Profil
         </Button>
-        <Button className="flex-1" onClick={() => go("leaderboard")}>
-          <Trophy className="size-5" /> Peringkat
-        </Button>
+        {/* The leaderboard counts online matches, which are hidden for now. */}
+        {FEATURES.onlineVs && (
+          <Button className="flex-1" onClick={() => go("leaderboard")}>
+            <Trophy className="size-5" /> Peringkat
+          </Button>
+        )}
       </div>
     </div>
   );

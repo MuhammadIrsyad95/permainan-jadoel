@@ -69,3 +69,8 @@ export function playChirp() {
   const base = 2600 + Math.random() * 900;
   for (let i = 0; i < 3; i++) tone(base, 0.08, 0.04, "sine", i * 0.12, base * 1.4);
 }
+
+/** The mosque drum that says it is time to go home. */
+export function playBedug() {
+  [0, 0.55, 0.9, 1.25].forEach((delay) => tone(110, 0.45, 0.5, "sine", delay, 55));
+}

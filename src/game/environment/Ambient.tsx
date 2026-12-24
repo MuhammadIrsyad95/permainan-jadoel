@@ -5,10 +5,15 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { QUALITY_PRESETS } from "@/config/quality";
 import { Kid, type Motion } from "@/game/characters/Kid";
+import { controls } from "@/game/controls/controlState";
 import { playChirp } from "@/lib/audio";
+import { useGame } from "@/store/game";
 import { useQualityLevel } from "@/store/settings";
 
 const SKY_COLORS = { top: "#4f9be8", horizon: "#ffe2b0" };
+/** Multiplied over the sky as Magrib approaches. */
+const NOON = new THREE.Color("#ffffff");
+const DUSK = new THREE.Color("#b0649a");
 
 function Sky() {
   const geometry = useMemo(() => {
@@ -26,10 +31,16 @@ function Sky() {
     return sphere;
   }, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  const material = useRef<THREE.MeshBasicMaterial>(null);
+  const level = useRef(0);
+  useFrame((_, delta) => {
+    level.current = THREE.MathUtils.damp(level.current, useGame.getState().screen === "game" ? controls.dusk : 0, 1.5, delta);
+    material.current?.color.lerpColors(NOON, DUSK, level.current);
+  });
 
   return (
     <mesh geometry={geometry}>
-      <meshBasicMaterial vertexColors side={THREE.BackSide} fog={false} depthWrite={false} />
+      <meshBasicMaterial ref={material} vertexColors side={THREE.BackSide} fog={false} depthWrite={false} />
     </mesh>
   );
 }

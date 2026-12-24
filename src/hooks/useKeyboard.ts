@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { cancelCharge, controls, releaseCharge, startCharge } from "@/game/controls/controlState";
 import { canHumanShoot } from "@/game/controls/usePointerAim";
 import { unlockAudio } from "@/lib/audio";
+import { beginMatch } from "@/lib/begin";
 import { useGame } from "@/store/game";
 import { sendTag } from "@/net/session";
 import { useFullscreen } from "./useDevice";
@@ -34,9 +35,10 @@ export function useKeyboard() {
         return;
       }
       if (event.code === "KeyR" && !event.repeat && !game.online && (game.paused || game.phase === "over")) {
-        game.startMatch(game.match.mode);
+        void beginMatch(game.setup);
         return;
       }
+      if (event.code === "KeyH" && !event.repeat) game.setHelp(!game.helpOpen);
       if (event.code === "KeyC" && !event.repeat) game.toggleView();
       if (event.code === "Space") {
         if (!event.repeat && canHumanShoot()) startCharge();

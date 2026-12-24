@@ -9,21 +9,48 @@ import { CameraRig, PREVIEW_SPOT } from "@/game/camera/CameraRig";
 import { Kid, type Motion } from "@/game/characters/Kid";
 import { Ambient } from "@/game/environment/Ambient";
 import { Village } from "@/game/environment/Village";
+import { STAGES } from "@/config/stages";
+import { controls } from "@/game/controls/controlState";
+import { StageView } from "@/game/environment/StageView";
+import { stageOf } from "@/shared/kelereng/setup";
 import { useGame } from "@/store/game";
 import { useQualityLevel, useSettings } from "@/store/settings";
 import { PerformanceGovernor } from "./PerformanceGovernor";
 
-const GameWorld = lazy(() => import("./GameWorld"));
+const KelerengScene = lazy(() => import("./KelerengScene"));
 const OnlineKelerengScene = lazy(() => import("./OnlineKelerengScene"));
 const PetakScene = lazy(() => import("./PetakScene"));
 
+const DAY = { sky: new THREE.Color("#ffe2b0"), fog: new THREE.Color("#f3d6ab"), sun: new THREE.Color("#ffd29a"), air: new THREE.Color("#cfe6ff") };
+const MAGRIB = { sky: new THREE.Color("#8a5a86"), fog: new THREE.Color("#8d5f78"), sun: new THREE.Color("#ff7a3d"), air: new THREE.Color("#7d78b8") };
+
+/** Warm afternoon light that turns to dusk. Only colours change, so it costs nothing. */
 function Lights() {
   const preset = QUALITY_PRESETS[useQualityLevel()];
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const air = useRef<THREE.HemisphereLight>(null);
+  const level = useRef(0);
+  useFrame(({ scene }, delta) => {
+    const goal = useGame.getState().screen === "game" ? controls.dusk : 0;
+    level.current = THREE.MathUtils.damp(level.current, goal, 1.5, delta);
+    const t = level.current;
+    if (sun.current) {
+      sun.current.color.lerpColors(DAY.sun, MAGRIB.sun, t);
+      sun.current.intensity = 2.3 - t * 0.9;
+    }
+    if (air.current) {
+      air.current.color.lerpColors(DAY.air, MAGRIB.air, t);
+      air.current.intensity = 1.35 - t * 0.3;
+    }
+    if (scene.background instanceof THREE.Color) scene.background.lerpColors(DAY.sky, MAGRIB.sky, t);
+    scene.fog?.color.lerpColors(DAY.fog, MAGRIB.fog, t);
+  });
   return (
     <>
-      <hemisphereLight args={["#cfe6ff", "#a9713f", 1.35]} />
+      <hemisphereLight ref={air} args={["#cfe6ff", "#a9713f", 1.35]} />
       {/* Low, warm afternoon sun. Re-keyed so a new shadow map size is applied. */}
       <directionalLight
+        ref={sun}
         key={preset.shadowMapSize}
         position={[13, 14, 7]}
         intensity={2.3}
@@ -75,6 +102,8 @@ export default function Stage({ onReady }: { onReady: () => void }) {
   const online = useGame((s) => s.online !== null);
   const inGame = screen === "game";
   const matchId = useGame((s) => s.matchId);
+  const setup = useGame((s) => s.setup);
+  const stage = inGame && !online ? stageOf(setup) : STAGES.halaman;
 
   return (
     <Canvas
@@ -100,11 +129,12 @@ export default function Stage({ onReady }: { onReady: () => void }) {
         </Suspense>
       ) : (
         <>
-          <Village />
+          <Village shape={stage.shape} />
+          {inGame && <StageView stage={stage} />}
           <Ambient />
           <CameraRig />
           {inGame ? (
-            <Suspense fallback={null}>{online ? <OnlineKelerengScene key={matchId} /> : <GameWorld key={matchId} />}</Suspense>
+            <Suspense fallback={null}>{online ? <OnlineKelerengScene key={matchId} /> : <KelerengScene key={matchId} />}</Suspense>
           ) : (
             <MenuKid />
           )}

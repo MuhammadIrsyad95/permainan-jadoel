@@ -2,6 +2,7 @@
  * Pure match rules: no React, Three.js or physics imports.
  * A future authoritative server can run this file unchanged.
  */
+import { stageTargets } from "../../config/stages";
 
 export type MatchMode = "solo" | "versus";
 export type PlayerIndex = 0 | 1;
@@ -26,6 +27,8 @@ export interface MatchState {
   targets: TargetMarble[];
   shotsTaken: number;
   over: boolean;
+  goal?: number;
+  insidePenalty?: boolean;
 }
 
 /** What a client sends to shoot; the only input a server would need. */
@@ -52,35 +55,29 @@ export interface TurnResult {
 
 export const SHOTS_PER_PLAYER: Record<MatchMode, number> = { solo: 10, versus: 8 };
 
-/** One golden marble (3 points) in the middle, the rest on two loose rings. */
-export function createTargets(random: () => number = Math.random): TargetMarble[] {
-  const targets: TargetMarble[] = [{ id: 0, x: 0, z: 0, points: 3 }];
-  const spin = random() * Math.PI * 2;
-  const ring = (count: number, radius: number, offset: number) => {
-    for (let i = 0; i < count; i++) {
-      const angle = spin + offset + (i / count) * Math.PI * 2;
-      targets.push({
-        id: targets.length,
-        x: Math.sin(angle) * radius + (random() - 0.5) * 0.16,
-        z: Math.cos(angle) * radius + (random() - 0.5) * 0.16,
-        points: 1,
-      });
-    }
-  };
-  ring(5, 0.75, 0);
-  ring(4, 1.55, Math.PI / 4);
-  return targets;
+export const createTargets = (random: () => number = Math.random): TargetMarble[] => stageTargets("halaman", random);
+
+export interface MatchOptions {
+  targets?: TargetMarble[];
+  shots?: number;
+  /** Points that finish the match immediately (adventure levels). */
+  goal?: number;
+  /** A shooter left inside the circle costs one extra shot. */
+  insidePenalty?: boolean;
 }
 
-export function createMatch(mode: MatchMode, random?: () => number): MatchState {
-  const player = (): PlayerState => ({ score: 0, collected: 0, shotsLeft: SHOTS_PER_PLAYER[mode] });
+export function createMatch(mode: MatchMode, random?: () => number, options: MatchOptions = {}): MatchState {
+  const shots = options.shots ?? SHOTS_PER_PLAYER[mode];
+  const player = (): PlayerState => ({ score: 0, collected: 0, shotsLeft: shots });
   return {
     mode,
     players: mode === "solo" ? [player()] : [player(), player()],
     turn: 0,
-    targets: createTargets(random),
+    targets: options.targets ?? createTargets(random),
     shotsTaken: 0,
     over: false,
+    goal: options.goal,
+    insidePenalty: options.insidePenalty,
   };
 }
 
@@ -93,13 +90,14 @@ export function resolveTurn(state: MatchState, outcome: ShotOutcome): TurnResult
   const gained = knocked.reduce((sum, t) => sum + t.points, 0);
   const targets = state.targets.filter((t) => !outcome.knockedIds.includes(t.id));
   const goAgain = knocked.length > 0 && !outcome.shooterStayedInside && targets.length > 0;
+  const cost = goAgain ? 0 : state.insidePenalty && outcome.shooterStayedInside ? 2 : 1;
 
   const players = state.players.map((p, i) =>
     i === state.turn
       ? {
           score: p.score + gained,
           collected: p.collected + knocked.length,
-          shotsLeft: goAgain ? p.shotsLeft : p.shotsLeft - 1,
+          shotsLeft: Math.max(0, p.shotsLeft - cost),
         }
       : p,
   );
@@ -110,7 +108,8 @@ export function resolveTurn(state: MatchState, outcome: ShotOutcome): TurnResult
     if (players[other].shotsLeft > 0) turn = other;
   }
 
-  const over = targets.length === 0 || players.every((p) => p.shotsLeft <= 0);
+  const reached = state.goal !== undefined && players[state.turn].score >= state.goal;
+  const over = reached || targets.length === 0 || players.every((p) => p.shotsLeft <= 0);
   return { state: { ...state, players, targets, turn, over, shotsTaken: state.shotsTaken + 1 }, gained, goAgain };
 }
 
