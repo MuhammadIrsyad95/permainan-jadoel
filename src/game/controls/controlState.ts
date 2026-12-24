@@ -1,6 +1,9 @@
 import { ARENA } from "@/config/arena";
 import { STAGES, type Stage } from "@/config/stages";
 
+/** How far the player has turned the village on the home screen, radians. */
+export const menuView = { spin: 0 };
+
 /**
  * Values that change every frame. Kept outside React so that moving, aiming and
  * charging never trigger re-renders.

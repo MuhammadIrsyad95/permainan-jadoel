@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { controls } from "@/game/controls/controlState";
+import { controls, menuView } from "@/game/controls/controlState";
 import { useGame } from "@/store/game";
 
 /** Where the character preview stands on the "Karakter" screen. */
@@ -50,7 +50,9 @@ export function CameraRig() {
       goalLookAt.current.set(x + (portrait ? 0 : 0.75), portrait ? 0.15 : 0.85, z);
       speed = 3.5;
     } else {
-      const a = elapsed.current * 0.045;
+      // The home screen can also be turned by dragging.
+      const a = elapsed.current * 0.045 + (screen === "menu" ? menuView.spin : 0);
+      if (screen === "menu") speed = 6;
       const radius = 11.5 * wide;
       goalPosition.current.set(Math.sin(a) * radius, 4.6, Math.cos(a) * radius);
       goalLookAt.current.set(0, 0.9, 0);

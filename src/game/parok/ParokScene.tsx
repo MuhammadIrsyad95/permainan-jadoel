@@ -393,10 +393,6 @@ export default function ParokScene() {
             <planeGeometry args={[9, 6.3]} />
             <meshBasicMaterial color={side.color} transparent opacity={0.13} depthWrite={false} />
           </mesh>
-          <mesh position={[0, 0.02, side.z * 0.6]} rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[9, 0.025]} />
-            <meshBasicMaterial color={side.color} />
-          </mesh>
           <group position={[-3.1 * side.z, -1.9, side.z * 1.4]} scale={1.6}>
             <NameTag name={side.name} active />
           </group>
@@ -405,7 +401,7 @@ export default function ParokScene() {
       {/* The throwing line, for each cycle's first throws. */}
       <mesh position={[0, 0.02, PAROK.throwDistance + 0.22]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[1.8, 0.03]} />
-        <meshBasicMaterial color="#e8541e" />
+        <meshBasicMaterial color="#fff6df" />
       </mesh>
 
       {onGround.map((card) => (

@@ -1,8 +1,10 @@
 "use client";
 
 import { Crown, Info, Maximize, Play, Settings, Shirt } from "lucide-react";
+import { useRef } from "react";
 import { AccountBar } from "@/components/screens/AccountUi";
 import { Button, IconButton } from "@/components/ui/Button";
+import { menuView } from "@/game/controls/controlState";
 import { useFullscreen } from "@/hooks/useDevice";
 import { useGame } from "@/store/game";
 
@@ -21,9 +23,29 @@ export function Logo() {
 export function MainMenu() {
   const go = useGame((s) => s.go);
   const fullscreen = useFullscreen();
+  const drag = useRef<{ id: number; x: number } | null>(null);
+  const release = () => {
+    drag.current = null;
+  };
 
   return (
-    <div className="safe-area absolute inset-0 overflow-y-auto bg-gradient-to-r from-black/35 via-black/5 to-transparent">
+    // Dragging sideways anywhere but on a button turns the village; up and down still scrolls.
+    <div
+      className="safe-area absolute inset-0 cursor-grab touch-pan-y overflow-y-auto bg-gradient-to-r from-black/35 via-black/5 to-transparent select-none active:cursor-grabbing"
+      onPointerDown={(e) => {
+        if (e.button !== 0 || (e.target as HTMLElement).closest("button, a, input")) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { id: e.pointerId, x: e.clientX };
+      }}
+      onPointerMove={(e) => {
+        if (drag.current?.id !== e.pointerId) return;
+        // A swipe across the whole screen is about three quarters of a turn.
+        menuView.spin -= ((e.clientX - drag.current.x) / window.innerWidth) * Math.PI * 1.5;
+        drag.current.x = e.clientX;
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+    >
       <div className="flex min-h-full flex-col items-center justify-center gap-5 p-4 landscape:items-start landscape:pl-[6vw] short:gap-2">
         <Logo />
         <nav className="animate-rise flex w-full max-w-xs flex-col gap-2.5 short:max-w-md short:flex-row short:flex-wrap">

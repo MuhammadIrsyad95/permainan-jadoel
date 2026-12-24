@@ -242,7 +242,6 @@ function Playing({ match }: { match: ParokMatch }) {
   const current = thrower(match);
   const player = match.players[current];
   const claim = match.lastClaim;
-  const later = match.order.slice(match.turn + 1).map((i) => match.players[i].name);
   const myTurn = !match.over && !player.bot && phase === "aim";
 
   return (
@@ -261,10 +260,7 @@ function Playing({ match }: { match: ParokMatch }) {
                   {seats[i] && <Face look={seats[i].look} />}
                   {p.name}
                 </p>
-                {p.out ? <p className="text-[9px] leading-tight font-extrabold">KEHABISAN KARTU</p> : <p className="font-display text-xl leading-none">{p.cards}</p>}
-                <p className="text-[9px] font-bold whitespace-nowrap opacity-80" data-testid={`parok-taken-${i}`}>
-                  cycle +{p.cycleWon} · total {p.won}
-                </p>
+                <p className="font-display text-lg leading-none">{p.out ? "Habis" : p.cards}</p>
               </div>
             ))}
           </div>
@@ -279,30 +275,22 @@ function Playing({ match }: { match: ParokMatch }) {
             </IconButton>
           </div>
         </div>
-        <div className="mt-1.5 w-fit max-w-[60vw] rounded-xl bg-black/45 px-3 py-1 text-xs font-bold text-white">
-          <p>
-            Cycle {match.round} · Lemparan {match.leg + 1}/2 · Sisi {match.leg + 1} · Arena {match.ground.length} kartu · Pasang {match.ante}
-          </p>
-          <p className="opacity-80" data-testid="parok-order">
-            {later.length ? `Berikutnya: ${later.join(" → ")}` : match.leg === 0 ? "Berikutnya: lemparan kedua, dari kolok terjauh" : "Berikutnya: cycle baru, dari perolehan terbanyak"}
-          </p>
-          <p className="opacity-80" data-testid="parok-cycle">
-            {match.lastCycle && `Cycle ${match.round - 1}: ${match.players.map((p, i) => `${p.name} +${match.lastCycle![i]}`).join(", ")}`}
-          </p>
-        </div>
+        <p data-testid="parok-info" className="mt-1.5 w-fit rounded-full bg-black/45 px-3 py-0.5 text-[11px] font-bold text-white">
+          Cycle {match.round} · Lemparan {match.leg + 1}/2 · Arena {match.ground.length}
+        </p>
         {!match.over && (
-          <div className="mt-1 flex flex-col items-center gap-1 sm:absolute sm:inset-x-0 sm:top-2 sm:mt-0 short:right-2 short:left-auto short:top-16 short:items-end">
-            <p data-testid="parok-turn" key={`${match.round}-${match.leg}-${match.turn}-${current}`} className="toast font-display flex items-center gap-2 text-base">
-              {seats[current] && <Face look={seats[current].look} />}
-              {player.bot ? `GILIRAN ${player.name.toUpperCase()}` : `GILIRAN KAMU, ${player.name}`}
+          <div className="mt-1 flex flex-col items-center sm:absolute sm:inset-x-0 sm:top-2 sm:mt-0 short:right-2 short:left-auto short:top-16 short:items-end">
+            <p data-testid="parok-turn" key={`${match.round}-${match.leg}-${match.turn}-${current}`} className="toast font-display text-base">
+              {player.bot ? `GILIRAN ${player.name.toUpperCase()}` : "GILIRAN KAMU"}
             </p>
-            {claim && phase === "aim" && (
-              <p data-testid="parok-claim" className="rounded-full bg-black/55 px-3 py-0.5 text-xs font-extrabold text-white">
-                {claim.count > 0 ? `${match.players[claim.player].name} dapat ${claim.count} kartu!` : `${match.players[claim.player].name} belum dapat kartu`}
-                {claim.newRound ? " Cycle baru!" : ""}
-              </p>
-            )}
           </div>
+        )}
+        {claim && claim.count > 0 && (
+          // Keyed by the turn it led to, so it plays once for each throw that won something.
+          <p key={`${match.round}-${match.leg}-${match.turn}`} data-testid="parok-claim" className="gain font-display absolute inset-x-0 top-[34%] text-center">
+            +{claim.count} Kartu
+            {match.players[claim.player].bot && <span className="block text-sm">{match.players[claim.player].name}</span>}
+          </p>
         )}
       </div>
     </>

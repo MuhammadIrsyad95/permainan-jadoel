@@ -23,6 +23,7 @@ Fokus: **Kelereng** game utama, **Parok-Parok** game kedua.
 ### Menu dan navigasi
 
 - Menu utama: MAIN GAME, Hall of Fame, Karakter, Pengaturan, Tentang & Credits, bar akun, "Dibuat oleh: Muhammad Irsyad".
+- Di menu utama, kampung 3D bisa diputar dengan drag atau swipe mendatar.
 - MAIN GAME → Pilih Permainan: KELERENG, PAROK-PAROK, GAME LAINNYA (Coming Soon).
 - Saklar di `src/config/features.ts`: `otherGames: false` (Petak Umpet dan lainnya) dan `onlineVs: false` (room online).
   Kodenya tetap ada.
@@ -118,7 +119,7 @@ Cara kerja yang disukai: bahasa Indonesia, laporan singkat, perubahan minimum, p
 ## Belum selesai
 
 - Parok: animasi berjalan dan memungut kolok (tidak diminta untuk saat ini).
-- Parok: layar ringkasan cycle dan angka kartu beranimasi (diminta di spesifikasi cycle, diganti satu baris HUD).
+- Parok: layar ringkasan cycle dan angka kartu beranimasi (pernah diminta; kemudian HUD sengaja diringkas jadi pop-up `+N Kartu`).
 - Parok: bentuk benturan sesuai bentuk D.
 - VS Teman / online (disembunyikan; server belum di-hosting).
 - Congklak, Engklek, Lompat Tali, Layangan.

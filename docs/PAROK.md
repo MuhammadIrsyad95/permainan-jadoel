@@ -45,7 +45,7 @@ Keadaan yang ditulis di sini: commit `e083cc2` (`main`).
 - Selesai setelah semua melempar dua kali.
 - **Selesai lebih awal** bila arena sudah kosong (tidak ada lagi yang bisa direbut). Ini keputusan implementasi yang
   sudah diberitahukan ke pemilik proyek, tetapi belum disetujui secara tegas.
-- Perolehan tiap pemain ditampilkan satu baris di HUD, kolok diangkat, cycle baru mulai dari Sisi 1.
+- Kolok diangkat dan cycle baru mulai dari Sisi 1.
 
 ## 4. Urutan cycle berikutnya
 
@@ -114,16 +114,18 @@ Hanya rupa yang berbeda; **fisikanya sama persis**.
 
 - Pratinjau 3D kolok (putar dan zoom) dan karakter di layar awal.
 - Efek debu saat kolok menyentuh tanah, meluncur, dan menghantam.
-- Kedua sisi lapangan dibedakan: **Sisi 1** oranye, **Sisi 2** biru, dengan garis batas dan tanda.
+- Kedua sisi lapangan dibedakan lewat warna tanah (**Sisi 1** oranye, **Sisi 2** biru) dan tanda, tanpa garis batas.
 - Suara (dibuat lewat kode): lemparan, gesekan, benturan (juga untuk kolok dengan kolok), kartu jatuh, dan dapat
   kartu. **Tidak ada background music.** Suara ON/OFF mengikuti Pengaturan.
 
 ## 10. Informasi di layar
 
-- Cycle, Lemparan 1/2, Sisi, jumlah kartu di arena, ante.
-- Giliran sekarang dan urutan berikutnya.
-- Per pemain: stok, perolehan cycle ini, total perolehan, status gugur.
-- Perolehan cycle sebelumnya (satu baris) dan pesan setelah tiap lemparan.
+HUD sengaja ringkas:
+
+- Per pemain: nama dan sisa stok ("Habis" bila gugur).
+- Satu baris kecil: cycle, lemparan 1/2, jumlah kartu di arena.
+- Giliran sekarang.
+- Pop-up `+N Kartu` yang naik lalu hilang setelah lemparan yang mendapat kartu.
 - Layar hasil: stok, total direbut, status, dan kartu yang masih di arena.
 
 ## 11. Berkas
