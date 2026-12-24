@@ -25,7 +25,8 @@ function trunk(b: Builder, look: CharacterLook) {
     else if (look.outfit === "kaos") b.cylinder(0.206, 0.206, 0.09, trim, { p: [0, 0.24, 0] });
     else b.cone(0.07, 0.24, trim, { p: [0, 0.27, 0.2], r: [Math.PI, 0, 0] }, 4);
 
-    b.group({ p: [0, 0.52, 0] }, () => {
+    // A smaller head than in the other games, for a less doll-like figure.
+    b.group({ p: [0, 0.54, 0], s: 0.78 }, () => {
       ball(b, 0.3, look.skin, [0, 0.22, 0], [1, 1, 1], 14);
       for (const side of [-1, 1]) {
         ball(b, 0.036, "#201512", [side * 0.105, 0.24, 0.277], [1, 1.35, 0.6], 6);
@@ -108,6 +109,87 @@ export function bystander(look: CharacterLook, pose: Pose) {
         });
       }
     });
+  });
+}
+
+function wheel(b: Builder, radius: number, tyre: number, x = 0, y = 0, z = 0) {
+  b.add(new THREE.TorusGeometry(radius - tyre, tyre, 6, 14), "#1c1c1c", { p: [x, y, z], r: [0, Math.PI / 2, 0] });
+  b.cylinder(radius * 0.42, radius * 0.42, tyre * 1.4, "#b8bcc0", { p: [x, y, z], r: [0, 0, Math.PI / 2] }, 8);
+  for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) b.box([0.025, (radius - tyre) * 1.9, 0.025], "#8a8f94", { p: [x, y, z], r: [a, 0, 0] });
+}
+
+/** Where each drivable vehicle's wheels sit, [x, y, z], and how big they are. */
+export const WHEELS = {
+  motor: { radius: 0.31, tyre: 0.07, at: [[0, 0.31, -0.56], [0, 0.31, 0.62]] },
+  matic: { radius: 0.26, tyre: 0.085, at: [[0, 0.26, -0.52], [0, 0.26, 0.6]] },
+  mobil: { radius: 0.34, tyre: 0.11, at: [[-0.73, 0.34, -1.02], [0.73, 0.34, -1.02], [-0.73, 0.34, 1.05], [0.73, 0.34, 1.05]] },
+} as const;
+
+/** One wheel, turning about x. */
+export const wheelGeometry = (radius: number, tyre: number) => build((b) => wheel(b, radius, tyre));
+
+const fitWheels = (b: Builder, kind: keyof typeof WHEELS) => {
+  const { radius, tyre, at } = WHEELS[kind];
+  for (const [x, y, z] of at) wheel(b, radius, tyre, x, y, z);
+};
+
+/** A village underbone (motor bebek), facing +z. */
+export function motorGeometry(wheels = true) {
+  return build((b) => {
+    const paint = "#c62828";
+    if (wheels) fitWheels(b, "motor");
+    b.box([0.26, 0.24, 0.5], "#3b3f42", { p: [0, 0.38, 0.05] });
+    b.box([0.3, 0.2, 0.8], paint, { p: [0, 0.6, -0.3] });
+    b.box([0.28, 0.09, 0.68], "#1c1c1c", { p: [0, 0.74, -0.3] });
+    b.box([0.34, 0.55, 0.12], paint, { p: [0, 0.66, 0.42], r: [-0.35, 0, 0] });
+    b.box([0.24, 0.2, 0.22], paint, { p: [0, 0.98, 0.45] });
+    b.box([0.16, 0.11, 0.04], "#fff3c4", { p: [0, 0.98, 0.57] });
+    b.box([0.6, 0.05, 0.05], "#2b2b2b", { p: [0, 1.06, 0.36] });
+    b.box([0.07, 0.72, 0.07], "#b8bcc0", { p: [0, 0.64, 0.56], r: [-0.3, 0, 0] });
+    b.box([0.22, 0.05, 0.3], paint, { p: [0, 0.62, 0.66] });
+    b.box([0.09, 0.09, 0.62], "#9aa0a2", { p: [0.17, 0.3, -0.42] });
+    b.box([0.18, 0.1, 0.05], "#ff5a4a", { p: [0, 0.66, -0.72] });
+    b.box([0.22, 0.12, 0.02], "#1c1c1c", { p: [0, 0.5, -0.76] });
+  });
+}
+
+/** An automatic scooter (motor matic): flat floor, full front shield, small wheels. */
+export function maticGeometry(wheels = true) {
+  return build((b) => {
+    const paint = "#2f4f9e";
+    if (wheels) fitWheels(b, "matic");
+    b.box([0.34, 0.07, 0.56], "#2b2b2b", { p: [0, 0.34, 0.12] });
+    b.box([0.36, 0.36, 0.66], paint, { p: [0, 0.54, -0.42] });
+    b.box([0.3, 0.1, 0.72], "#1c1c1c", { p: [0, 0.77, -0.36] });
+    b.box([0.42, 0.7, 0.1], paint, { p: [0, 0.68, 0.46], r: [-0.22, 0, 0] });
+    b.box([0.26, 0.22, 0.2], paint, { p: [0, 1.05, 0.4] });
+    b.box([0.2, 0.09, 0.04], "#fff3c4", { p: [0, 1.05, 0.51] });
+    b.box([0.6, 0.05, 0.05], "#2b2b2b", { p: [0, 1.13, 0.34] });
+    b.box([0.2, 0.06, 0.34], paint, { p: [0, 0.56, 0.62] });
+    b.box([0.2, 0.1, 0.05], "#ff5a4a", { p: [0, 0.64, -0.77] });
+  });
+}
+
+/** A small old pick-up of a car, facing +z. */
+export function carGeometry(wheels = true) {
+  return build((b) => {
+    const paint = "#2f6f8f";
+    const glass = "#2d424d";
+    if (wheels) fitWheels(b, "mobil");
+    b.box([1.34, 0.5, 3.2], paint, { p: [0, 0.66, 0] });
+    b.box([1.44, 0.62, 1.7], paint, { p: [0, 1.16, -0.25] });
+    b.box([1.38, 0.1, 1.55], "#eae6da", { p: [0, 1.52, -0.25] });
+    b.box([1.3, 0.4, 0.06], glass, { p: [0, 1.22, 0.62], r: [-0.22, 0, 0] });
+    b.box([1.3, 0.36, 0.05], glass, { p: [0, 1.2, -1.11] });
+    for (const x of [-0.725, 0.725]) {
+      for (const z of [-0.65, 0.18]) b.box([0.03, 0.34, 0.66], glass, { p: [x, 1.22, z] });
+      for (const z of [-1.02, 1.05]) b.box([0.14, 0.14, 0.86], paint, { p: [x, 0.74, z] });
+      b.box([0.32, 0.16, 0.05], "#fff3c4", { p: [x * 0.68, 0.7, 1.61] });
+      b.box([0.26, 0.14, 0.05], "#d8382c", { p: [x * 0.72, 0.72, -1.61] });
+    }
+    b.box([1.56, 0.16, 0.14], "#b8bcc0", { p: [0, 0.46, 1.62] });
+    b.box([1.56, 0.16, 0.14], "#b8bcc0", { p: [0, 0.46, -1.62] });
+    b.box([0.5, 0.14, 0.04], "#1c1c1c", { p: [0, 0.64, 1.62] });
   });
 }
 

@@ -195,6 +195,31 @@ export function playChatter(level: number) {
   for (let i = 0; i < 7; i++) tone(170 + Math.random() * 110, 0.09, 0.05 * level, "sawtooth", i * 0.12, 150 + Math.random() * 90);
 }
 
+/** A blow that lands. */
+export function playThud(power: number) {
+  tone(120, 0.12, 0.2 + power * 0.08, "sine", 0, 50);
+  hiss(900, 0.07, 0.16, 0, 300);
+}
+
+/** The air parted by a swing. */
+export function playSwish() {
+  hiss(600, 0.12, 0.07, 0, 1800);
+}
+
+export function playTins() {
+  [0, 0.06, 0.13, 0.22, 0.34].forEach((delay) => tone(1100 + Math.random() * 900, 0.08, 0.1, "square", delay, 700));
+}
+
+/** A short put of an engine; repeated while driving. */
+export function playEngine(speed: number, car: boolean) {
+  tone((car ? 48 : 70) + speed * (car ? 5 : 9), 0.13, 0.05 + Math.min(speed, 12) * 0.003, "sawtooth");
+}
+
+export function playHorn() {
+  tone(420, 0.3, 0.16, "square");
+  tone(530, 0.3, 0.12, "square");
+}
+
 export function playKick() {
   tone(150, 0.09, 0.3, "sine", 0, 60);
 }

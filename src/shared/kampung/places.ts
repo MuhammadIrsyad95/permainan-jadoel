@@ -138,17 +138,6 @@ for (const rect of RESERVED) walls.add(rect, -1);
 /** Porches and fences already put down, which the next house keeps off. */
 const extras = filed();
 
-/** Up to three stalls by the mosque yard, only where no mapped building or road is in the way. */
-export const KIOSKS: Rect[] = [];
-for (let out = 0; out <= 30 && KIOSKS.length < 3; out += 2) {
-  for (let dx = -18; dx <= 18 && KIOSKS.length < 3; dx += 3) {
-    const k: Rect = [PLAZA.x + dx, PLAZA.z - 8 - out, 4, 3, 0];
-    if (walls.free(grow(k, 0.6), -2) && onRoadBy(k, 0.4) <= 0 && extras.free(grow(k, 0.6), -2)) {
-      KIOSKS.push(k);
-      extras.add(grow(k, 0.3), -2);
-    }
-  }
-}
 
 export interface House {
   /** Turned to the road. */
@@ -198,7 +187,7 @@ export const HOMES: readonly House[] = rooms.map(({ rect: raw, building }) => {
     if (porch) extras.add(beside(rect, 0, porch, 0.86), building);
   }
   let fence = false;
-  if (main && open[0] && w >= 6 && chance(x, z, 3) < 0.6) {
+  if (main && open[0] && w >= 4.5 && chance(x, z, 3) < 0.85) {
     const at = d / 2 + Math.max(porch, 1) + 0.7;
     const pieces = fenceAt(rect, at);
     fence = clear(beside(rect, 0, at - d / 2 + 0.15), 0.25) && pieces.every((p) => extras.free(p, building));

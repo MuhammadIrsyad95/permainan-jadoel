@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BUILDINGS, FOOTPRINTS, LANDMARKS, type Rect } from "../src/config/guguak";
 import { onRoadBy } from "../src/shared/kampung/houses";
-import { FENCES, HOMES, KIOSKS, LAPAU, MINARET, MOSQUE, SCHOOL, SPOTS } from "../src/shared/kampung/places";
+import { FENCES, HOMES, LAPAU, MINARET, MOSQUE, SCHOOL, SPOTS } from "../src/shared/kampung/places";
 import { corners, onRect, overlapArea } from "../src/shared/kampung/shapes";
 
 /** Every pair of rectangles (from two different owners) covering more than `area` m² of one another. */
@@ -36,10 +36,9 @@ test("roofs of different buildings do not run into each other", () => {
 
 test("houses keep off roads, landmarks, stalls and fences", () => {
   assert.deepEqual(BLOCKS.filter((r) => onRoadBy(r, 0) > 0), []);
-  const solid: Rect[] = [MOSQUE, MINARET, LAPAU, LANDMARKS.toko, ...KIOSKS, ...Object.values(SPOTS), ...FENCES];
+  const solid: Rect[] = [MOSQUE, MINARET, LAPAU, LANDMARKS.toko, ...Object.values(SPOTS), ...FENCES];
   for (const other of solid) assert.deepEqual(BLOCKS.filter((r) => overlapArea(r, other) > 0.6), [], `under ${other}`);
-  for (const other of [MOSQUE, LAPAU, ...KIOSKS]) assert.ok(onRoadBy(other, 0) <= 0, `on the road: ${other}`);
-  assert.equal(KIOSKS.length, 3);
+  for (const other of [MOSQUE, LAPAU]) assert.ok(onRoadBy(other, 0) <= 0, `on the road: ${other}`);
   assert.equal(corners(MOSQUE).length, 4);
 });
 

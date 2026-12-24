@@ -5,8 +5,11 @@
  */
 import * as THREE from "three";
 import { BRIDGE, LANDMARKS } from "@/config/guguak";
+import { FITTED } from "@/shared/kampung/houses";
+import { facingCompass, OBSERVED } from "@/shared/kampung/observed";
 import { Builder } from "@/game/environment/builder";
-import { facing, FIELD, KIOSKS, LAPAU, MINARET, MOSQUE, onRect, PLAZA, roadAt, SCHOOL, SPOTS } from "@/shared/kampung/places";
+import { facing, FIELD, LAPAU, MINARET, MOSQUE, onRect, roadAt, SCHOOL, SPOTS } from "@/shared/kampung/places";
+import { diamondRail, observed } from "./observed";
 import { BRIDGE_HALF, deckY, groundY, type Point } from "@/shared/kampung/terrain";
 
 export interface Sign {
@@ -75,7 +78,32 @@ function parapet(b: Builder, y: number, halfW: number, halfD: number, color = ST
   }
 }
 
-/** Masjid Jami' Rambuti: two storeys, a pair of front stairs, silver domes and a tall open minaret. */
+// As seen from the street: a tan front, cream sides, orange-tiled stairs.
+const TAN = "#c4ad86";
+const CREAM = "#ece7d8";
+const TRIM = "#9a7f5c";
+const PANE = "#3a5a52";
+
+/** A window with a pointed head and a lattice, facing +z. */
+function pointed(b: Builder, x: number, y: number, w: number, h: number, frame = WHITE, glass = PANE) {
+  b.box([w + 0.2, h, 0.1], frame, { p: [x, y + h / 2, 0.02] });
+  for (const [size, color, z] of [[w + 0.2, frame, 0.02], [w, glass, 0.06]] as const) {
+    b.add(new THREE.ConeGeometry(size / 2, w * 0.62 + (size - w), 2), color, { p: [x, y + h + (w * 0.62 + (size - w)) / 2, z], s: [1, 1, 0.08] });
+  }
+  b.box([w, h - 0.1, 0.1], glass, { p: [x, y + h / 2, 0.05] });
+  b.box([0.06, h + w * 0.4, 0.04], frame, { p: [x, y + (h + w * 0.4) / 2, 0.12] });
+  for (const s of [-1, 1]) b.box([0.04, h * 0.9, 0.03], frame, { p: [x, y + h / 2, 0.11], r: [0, 0, s * Math.atan2(w, h)] });
+}
+
+/** A silver dome with raised ribs. */
+function ribbed(b: Builder, p: Vec3, radius: number, ribs: number) {
+  dome(b, p, radius, "#dfe3e4", 24);
+  for (let i = 0; i < ribs; i++) {
+    b.add(new THREE.TorusGeometry(radius * 0.95, radius * 0.018, 3, 10, Math.PI / 2), "#b8c0c4", { p: [p[0], p[1] + radius * 0.34, p[2]], r: [0, (i / ribs) * Math.PI * 2, 0], s: [1.09, 1.18, 1] });
+  }
+}
+
+/** Masjid Jami' Rambuti: two storeys, a pair of front stairs, a silver dome and corner turrets. */
 function rambuti(b: Builder) {
   const [, , w, d] = MOSQUE;
   // The hall sits back, leaving the front strip for the terrace and stairs.
@@ -86,123 +114,122 @@ function rambuti(b: Builder) {
 
   b.box([w + 1.4, 0.5, d + 1.4], "#a8977a", { p: [0, 0.15, 0] });
   b.group({ p: [0, 0.4, back] }, () => {
-    b.box([w, 3.8, hd * 2], STONE, { p: [0, 1.9, 0] });
-    b.box([w + 0.3, 0.9, hd * 2 + 0.3], BAND, { p: [0, 0.45, 0] });
-    b.box([w + 0.7, 0.45, hd * 2 + 0.7], WHITE, { p: [0, 3.95, 0] });
-    b.box([w - 1.2, 4.4, hd * 2 - 1.2], STONE, { p: [0, 6.35, 0] });
-    b.box([w - 0.5, 0.4, hd * 2 - 0.5], WHITE, { p: [0, 8.6, 0] });
+    b.box([w, 9, hd * 2], CREAM, { p: [0, 4.5, 0] });
+    // The face towards the yard is tan.
+    b.box([w + 0.04, 9, 0.2], TAN, { p: [0, 4.5, hd - 0.08] });
+    for (const y of [4.2, 9]) b.box([w + 0.7, 0.4, hd * 2 + 0.7], WHITE, { p: [0, y, 0] });
+    b.box([w + 0.3, 0.7, hd * 2 + 0.3], TRIM, { p: [0, 0.35, 0] });
     for (const side of [0, 1, 2, 3] as const) {
-      // Ground floor: the front is hidden behind the stairs and gets doors instead.
       face(b, side, hw, hd, (length) => {
-        const n = Math.floor((length - 2) / 3.3);
+        const n = Math.max(1, Math.floor((length - 1) / 4.4));
+        const bay = length / n;
+        for (let i = 0; i <= n; i++) b.box([0.5, 9, 0.3], side === 0 ? TAN : CREAM, { p: [(i - n / 2) * bay, 4.5, 0.04] });
         for (let i = 0; i < n; i++) {
-          const x = (i - (n - 1) / 2) * 3.3;
-          if (side === 0 && Math.abs(x) < 2.6) continue;
-          arched(b, x, 1.15, 0.02, 1.25, 1.55);
+          const x = (i - (n - 1) / 2) * bay;
+          if (side === 0 && Math.abs(x) < 3.4) continue;
+          // Downstairs a diamond lattice; upstairs three pointed windows to a bay.
+          b.box([bay - 1.3, 2.1, 0.08], "#7d6e5a", { p: [x, 2.1, 0.01] });
+          for (let k = -1.5; k <= 1.5; k++) b.box([0.55, 0.55, 0.05], WHITE, { p: [x + k * ((bay - 1.3) / 4), 2.1, 0.07], r: [0, 0, Math.PI / 4] });
+          b.box([bay - 1.2, 0.14, 0.12], WHITE, { p: [x, 3.22, 0.06] });
+          for (const k of [-1, 0, 1]) pointed(b, x + k * ((bay - 1) / 3.2), 5.3, Math.min(0.9, (bay - 1.4) / 3.2), k ? 1.8 : 2.2);
         }
-        for (let i = 0; i <= n; i++) b.box([0.45, 3.6, 0.24], BAND, { p: [(i - n / 2) * 3.3, 1.9, 0.05] });
-      });
-      face(b, side, hw - 0.6, hd - 0.6, (length) => {
-        const n = Math.floor((length - 2) / 2.7);
-        for (let i = 0; i < n; i++) {
-          const x = (i - (n - 1) / 2) * 2.7;
-          if (side === 0 && Math.abs(x) < 3.2) continue;
-          arched(b, x, 4.8, 0.02, 1.15, 2.1);
-        }
-        for (let i = 0; i <= n; i++) b.box([0.34, 4.3, 0.2], WHITE, { p: [(i - n / 2) * 2.7, 6.35, 0.04] });
       });
     }
-    parapet(b, 8.8, hw - 0.5, hd - 0.5);
+    parapet(b, 9.2, hw - 0.3, hd - 0.3, CREAM);
 
-    // Flat roof, drum, the great dome and its four little towers.
-    b.box([w - 1.6, 0.3, hd * 2 - 1.6], "#9c9384", { p: [0, 8.85, 0] });
-    const radius = Math.min(hw, hd) * 0.55;
-    b.cylinder(radius * 0.98, radius * 1.05, 2.4, STONE, { p: [0, 10.1, 0] }, 12);
-    for (let i = 0; i < 12; i++) {
-      const a = ((i + 0.5) / 12) * Math.PI * 2;
-      b.group({ p: [Math.sin(a) * radius * 1.01, 9.4, Math.cos(a) * radius * 1.01], r: [0, a, 0] }, () => arched(b, 0, 0, 0.02, 0.6, 0.8));
+    // Flat roof, drum, the great dome and four small turrets.
+    b.box([w - 1.2, 0.3, hd * 2 - 1.2], "#9c9384", { p: [0, 9.3, 0] });
+    const radius = Math.min(hw, hd) * 0.5;
+    b.cylinder(radius * 0.98, radius * 1.05, 2, CREAM, { p: [0, 10.4, 0] }, 16);
+    for (let i = 0; i < 16; i++) {
+      const at = ((i + 0.5) / 16) * Math.PI * 2;
+      b.group({ p: [Math.sin(at) * radius * 1.02, 9.9, Math.cos(at) * radius * 1.02], r: [0, at, 0] }, () => pointed(b, 0, 0, 0.45, 0.6));
     }
-    b.cylinder(radius * 1.1, radius * 1.1, 0.35, WHITE, { p: [0, 11.4, 0] }, 24);
-    dome(b, [0, 11.5, 0], radius, SILVER, 24);
+    b.cylinder(radius * 1.1, radius * 1.1, 0.3, WHITE, { p: [0, 11.5, 0] }, 24);
+    ribbed(b, [0, 11.6, 0], radius, 16);
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const [x, z] = [sx * (hw - 2.4), sz * (hd - 2.4)];
-        b.cylinder(1.15, 1.25, 3, STONE, { p: [x, 10.4, z] }, 8);
-        for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2;
-          b.group({ p: [x + Math.sin(a) * 1.18, 9.9, z + Math.cos(a) * 1.18], r: [0, a, 0] }, () => arched(b, 0, 0, 0, 0.45, 0.8));
+        const [x, z] = [sx * (hw - 1.3), sz * (hd - 1.3)];
+        b.cylinder(0.75, 0.82, 2.4, CREAM, { p: [x, 10.4, z] }, 8);
+        for (let i = 0; i < 8; i += 2) {
+          const at = (i / 8) * Math.PI * 2;
+          b.group({ p: [x + Math.sin(at) * 0.78, 9.7, z + Math.cos(at) * 0.78], r: [0, at, 0] }, () => pointed(b, 0, 0, 0.3, 0.8));
         }
-        b.cylinder(1.45, 1.45, 0.26, WHITE, { p: [x, 12, z] }, 8);
-        dome(b, [x, 12.1, z], 1.15, SILVER, 10);
+        b.cylinder(0.98, 0.98, 0.22, WHITE, { p: [x, 11.7, z] }, 8);
+        ribbed(b, [x, 11.8, z], 0.75, 8);
       }
     }
   });
 
-  // The front: terrace on the upper floor, the portal, and a stair rising from each side.
+  // The front: terrace upstairs, the portal under a raised name board, a stair from each side.
   const wall = d / 2 - front;
   const floor = 4.6;
-  b.box([6.4, 0.35, front - 0.4], BAND, { p: [0, floor - 0.17, wall + (front - 0.4) / 2] });
-  for (const x of [-3, 3]) b.box([0.4, floor, 0.4], STONE, { p: [x, floor / 2, d / 2 - 0.55] });
-  arched(b, 0, 0.45, wall + 0.02, 2, 2.3, BAND, "#5d3a22");
-  for (const x of [-4.6, 4.6]) arched(b, x, 1.1, wall + 0.02, 1.1, 1.5);
+  b.box([6.4, 0.35, front - 0.4], CREAM, { p: [0, floor - 0.17, wall + (front - 0.4) / 2] });
+  for (const x of [-3, 3]) b.box([0.45, floor, 0.45], CREAM, { p: [x, floor / 2, d / 2 - 0.55] });
+  b.group({ p: [0, 0.4, wall + 0.02] }, () => {
+    for (const x of [-4.8, -1.7, 1.7, 4.8]) pointed(b, x, 0.7, 1, 1.5);
+  });
   const run = hw - 3.4;
-  const steps = 16;
+  const steps = 18;
   for (const s of [-1, 1]) {
     for (let i = 0; i < steps; i++) {
       const top = ((i + 1) / steps) * floor;
       const x = s * (3.2 + run * (1 - (i + 0.5) / steps));
-      b.box([run / steps + 0.02, top, 2], i % 2 ? "#dccba6" : "#d6c49e", { p: [x, top / 2, d / 2 - 1.5] });
-      // Balustrade posts climbing with the steps.
-      b.box([0.16, 0.85, 0.16], STONE, { p: [x, top + 0.42, d / 2 - 0.55] });
+      b.box([run / steps + 0.02, top, 2.1], CREAM, { p: [x, top / 2, d / 2 - 1.5] });
+      b.box([run / steps + 0.03, 0.07, 2.16], i % 2 ? "#d8964e" : "#e2ad66", { p: [x, top + 0.02, d / 2 - 1.5] });
+      for (const z of [d / 2 - 0.5, d / 2 - 2.5]) b.cylinder(0.07, 0.1, 0.8, CREAM, { p: [x, top + 0.42, z] }, 6);
     }
     const slope = Math.atan2(floor, run);
-    b.box([Math.hypot(run, floor), 0.18, 0.28], BAND, { p: [s * (3.2 + run / 2), floor / 2 + 1.05, d / 2 - 0.55], r: [0, 0, -s * slope] });
-    b.box([0.5, 1.6, 0.5], BAND, { p: [s * (3.2 + run + 0.1), 0.8, d / 2 - 0.55] });
-    b.blob(0.3, SILVER, { p: [s * (3.2 + run + 0.1), 1.85, d / 2 - 0.55] }, 1);
+    for (const z of [d / 2 - 0.5, d / 2 - 2.5]) b.box([Math.hypot(run, floor), 0.16, 0.26], TRIM, { p: [s * (3.2 + run / 2), floor / 2 + 0.98, z], r: [0, 0, -s * slope] });
+    b.box([0.5, 1.6, 0.5], TAN, { p: [s * (3.2 + run + 0.15), 0.8, d / 2 - 0.5] });
+    ribbed(b, [s * (3.2 + run + 0.15), 1.7, d / 2 - 0.5], 0.28, 6);
   }
-  b.box([6.4, 0.16, 0.24], BAND, { p: [0, floor + 0.95, d / 2 - 0.5] });
-  for (let x = -3; x <= 3; x += 0.55) b.box([0.16, 0.9, 0.14], STONE, { p: [x, floor + 0.45, d / 2 - 0.5] });
+  b.box([6.4, 0.14, 0.24], TRIM, { p: [0, floor + 0.95, d / 2 - 0.5] });
+  for (let x = -3; x <= 3; x += 0.4) b.cylinder(0.07, 0.1, 0.85, CREAM, { p: [x, floor + 0.45, d / 2 - 0.5] }, 6);
 
-  // Portal standing proud of the upper wall.
-  b.group({ p: [0, floor, wall - 0.1] }, () => {
+  // The grey iron fence along the yard, open at the foot of each stair.
+  diamondRail(b, -3.1, 3.1, d / 2);
+  for (const s of [-1, 1]) diamondRail(b, Math.min(s * 5.4, s * (hw - 0.4)), Math.max(s * 5.4, s * (hw - 0.4)), d / 2);
+
+  // The entrance upstairs, and the raised parapet that carries the name.
+  b.group({ p: [0, floor, wall - 0.05] }, () => {
     for (const x of [-2.9, 2.9]) {
-      b.box([0.85, 6, 0.95], STONE, { p: [x, 3, 0] });
-      b.box([1.05, 0.3, 1.15], WHITE, { p: [x, 6.1, 0] });
-      dome(b, [x, 6.2, 0], 0.5, SILVER, 8);
+      b.box([0.8, 6.4, 0.9], TAN, { p: [x, 3.2, 0] });
+      b.box([1, 0.3, 1.1], WHITE, { p: [x, 6.5, 0] });
+      ribbed(b, [x, 6.6, 0], 0.46, 8);
     }
-    b.box([5, 1.5, 0.8], STONE, { p: [0, 4.9, 0] });
-    b.box([6.8, 0.35, 1.05], WHITE, { p: [0, 5.8, 0] });
-    b.cone(2.6, 1.3, STONE, { p: [0, 6.6, 0], s: [1, 1, 0.16] }, 3);
-    arched(b, 0, 0, 0.3, 2.3, 2.6, WHITE, "#3d5f4a");
-    for (const x of [-2, 2]) arched(b, x, 0.2, 0.2, 0.6, 2.1);
+    for (const [x, h] of [[-1.55, 2.5], [0, 2.9], [1.55, 2.5]]) pointed(b, x, 0, 1.05, h, WHITE, "#4a3322");
+    b.box([5.2, 1.55, 0.7], TAN, { p: [0, 5.1, 0] });
+    b.box([5.6, 0.28, 0.9], WHITE, { p: [0, 5.98, 0] });
+    b.cone(2.4, 1, TAN, { p: [0, 6.6, 0], s: [1, 1, 0.14] }, 3);
   });
 }
 
-/** The tall open tower, standing on its own. */
+/** The tall open tower of bare concrete: four legs and floor after floor of openings. */
 function minaret(b: Builder) {
-  const half = 1.25;
-  b.box([3.4, 1, 3.4], BAND, { p: [0, 0.5, 0] });
-  b.box([half * 2, 17, half * 2], STONE, { p: [0, 9.5, 0] });
-  for (const side of [0, 1, 2, 3] as const) {
-    face(b, side, half, half, () => {
-      b.box([0.55, 13.5, 0.08], "#3f6fb5", { p: [0, 9.6, 0.03] });
-      for (let y = 4; y < 16; y += 2.2) b.box([0.62, 0.14, 0.1], WHITE, { p: [0, y, 0.05] });
-      arched(b, 0, 1, 0.04, 0.8, 1.6, BAND, "#5d3a22");
-    });
+  const concrete = "#b7ae9a";
+  const half = 1.35;
+  b.box([3.4, 0.9, 3.4], TRIM, { p: [0, 0.45, 0] });
+  const floors = 8;
+  const each = 2.9;
+  for (let i = 0; i < floors; i++) {
+    const y = 0.9 + i * each;
+    const r = half * (1 - i * 0.035);
+    for (const x of [-r, r]) for (const z of [-r, r]) b.box([0.32, each, 0.32], concrete, { p: [x, y + each / 2, z] });
+    b.box([r * 2 + 0.55, 0.22, r * 2 + 0.55], "#cfc7b4", { p: [0, y + each, 0] });
+    for (const side of [0, 1, 2, 3] as const) {
+      face(b, side, r, r, () => {
+        b.box([0.14, each, 0.14], concrete, { p: [0, y + each / 2, 0] });
+        b.box([r * 2, 0.1, 0.1], concrete, { p: [0, y + 0.95, 0] });
+      });
+    }
+    // The stair core inside.
+    b.cylinder(0.3, 0.3, each, "#8f8878", { p: [0, y + each / 2, 0] }, 8);
   }
-  const ring = (y: number, wide: number) => {
-    b.box([wide, 0.3, wide], WHITE, { p: [0, y, 0] });
-    parapet(b, y + 0.1, wide / 2, wide / 2);
-  };
-  ring(12.5, 3.6);
-  ring(18, 4.2);
-  // The open belfry: four posts and arches, then another ring and the dome.
-  for (const x of [-0.95, 0.95]) for (const z of [-0.95, 0.95]) b.box([0.42, 4.6, 0.42], STONE, { p: [x, 20.4, z] });
-  b.box([2.5, 0.6, 2.5], STONE, { p: [0, 22.6, 0] });
-  ring(23, 3.2);
-  for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) b.box([0.26, 2.6, 0.26], STONE, { p: [x, 24.5, z] });
-  b.cylinder(1.25, 1.25, 0.3, WHITE, { p: [0, 25.9, 0] }, 8);
-  dome(b, [0, 26, 0], 1.1, SILVER, 12);
+  const top = 0.9 + floors * each;
+  parapet(b, top + 0.1, 1.45, 1.45, concrete);
+  b.cylinder(0.8, 0.9, 1.6, CREAM, { p: [0, top + 1, 0] }, 8);
+  ribbed(b, [0, top + 1.8, 0], 0.85, 8);
 }
 
 /** A walled building with a hip roof: the plain part most landmarks share. +z is its front. */
@@ -239,6 +266,59 @@ function horns(b: Builder, w: number, d: number, y: number, color: string) {
   }
 }
 
+/** A horn sweeping up and out from a ridge end, tapering to a point. */
+function horn(b: Builder, x: number, y: number, z: number, way: number, reach: number, lift: number, color: string) {
+  const at = (t: number): [number, number] => [x + way * reach * t, y + lift * t * t];
+  for (let i = 0; i < 6; i++) {
+    const [ax, ay] = at(i / 6);
+    const [bx, by] = at((i + 1) / 6);
+    b.box([Math.hypot(bx - ax, by - ay) + 0.12, 0.62 - i * 0.095, 0.7 - i * 0.1], color, { p: [(ax + bx) / 2, (ay + by) / 2, z], r: [0, 0, Math.atan2(by - ay, bx - ax)] });
+  }
+  const [tx, ty] = at(1);
+  b.cylinder(0.03, 0.05, 0.9, GOLD, { p: [tx + way * 0.1, ty + 0.4, z], r: [0, 0, -way * 0.4] }, 5);
+}
+
+/** Kantor Wali Nagari: two storeys under grey-green gonjong, a tall red gable over the door. */
+function walinagari(b: Builder, w: number, d: number) {
+  const roof = "#8d9a92";
+  const red = "#8e2f28";
+  const wall = "#d99a5c";
+  b.box([w, 3.4, d], "#efe3c8", { p: [0, 1.4, 0] });
+  b.box([w + 0.2, 3, d + 0.2], wall, { p: [0, 4.6, 0] });
+  b.box([w + 0.5, 0.3, d + 0.5], red, { p: [0, 3.1, 0] });
+  b.box([w + 0.5, 0.22, d + 0.5], red, { p: [0, 6.1, 0] });
+  for (let x = -w / 2 + 1.1; x < w / 2 - 0.5; x += 1.7) {
+    if (Math.abs(x) < 2.4) continue;
+    for (const y of [1.7, 4.5]) {
+      b.box([1.15, 1.35, 0.12], red, { p: [x, y, d / 2 + 0.08] });
+      b.box([0.92, 1.12, 0.08], "#35505c", { p: [x, y, d / 2 + 0.13] });
+      b.box([0.07, 1.12, 0.05], "#efe3c8", { p: [x, y, d / 2 + 0.18] });
+    }
+  }
+  // The middle bay stands forward, with its own gable and horns.
+  b.box([4.6, 6.2, 1], "#c9684a", { p: [0, 3, d / 2 + 0.3] });
+  b.box([2.2, 2.5, 0.1], "#4a2c1c", { p: [0, 1.25, d / 2 + 0.82] });
+  for (const x of [-1.35, 0, 1.35]) {
+    b.box([1.05, 1.3, 0.12], "#efe3c8", { p: [x, 4.5, d / 2 + 0.83] });
+    b.box([0.85, 1.1, 0.08], "#35505c", { p: [x, 4.5, d / 2 + 0.89] });
+  }
+  for (const x of [-2.15, 2.15]) b.cylinder(0.14, 0.16, 3.1, "#efe3c8", { p: [x, 1.55, d / 2 + 1.25] }, 8);
+  b.box([5, 0.2, 1.7], red, { p: [0, 3.15, d / 2 + 0.9] });
+  b.cone(2.9, 2.7, red, { p: [0, 7.5, d / 2 + 0.55], s: [1.05, 1, 0.14] }, 4);
+  b.cone(1.6, 1.4, "#d9a62e", { p: [0, 7.2, d / 2 + 0.78], s: [1.05, 1, 0.08] }, 4);
+  for (const way of [-1, 1]) horn(b, way * 0.4, 8.3, d / 2 + 0.55, way, 2.7, 2.6, roof);
+  b.cylinder(0.04, 0.07, 1.6, GOLD, { p: [0, 9.6, d / 2 + 0.55] }, 5);
+  // The long roofs either side, each tier ending higher than the one within.
+  b.roof(w + 0.9, d + 0.9, 1.6, w * 0.72, roof, { p: [0, 6.2, 0] });
+  b.roof(w * 0.62, d * 0.7, 1.4, w * 0.42, roof, { p: [0, 7.2, 0] });
+  for (const way of [-1, 1]) {
+    horn(b, way * w * 0.34, 7.6, 0, way, w * 0.22, 2.3, roof);
+    horn(b, way * w * 0.18, 8.4, 0, way, w * 0.16, 2.5, roof);
+  }
+  // Name boards by the door.
+  for (let i = 0; i < 4; i++) b.box([1.5, 0.45, 0.08], "#f3efe0", { p: [w / 2 - 1.1, 1 + i * 0.6, d / 2 + 0.16] });
+}
+
 export function landmarks() {
   const signs: Sign[] = [];
   const groups = new Map<string, Builder>();
@@ -257,39 +337,23 @@ export function landmarks() {
 
   place("masjid", MOSQUE, rambuti);
   place("masjid", MINARET, minaret);
-  sign("masjid", MOSQUE, "MASJID JAMI' RAMBUTI", MOSQUE[3] / 2 - 3.55, 9.55, 4.9, "#f7d774", "#3b2a14");
+  sign("masjid", MOSQUE, "MASJID JAMI' RAMBUTI", MOSQUE[3] / 2 - 3.82, 9.7, 4.9, "#f7d774", "#3b2a14");
 
-  // The yard: bunting strung between poles, a washing place and benches.
-  const yard = group("pusat");
-  const flags = ["#e53935", "#fbc02d", "#43a047", "#1e88e5", "#f5f0e6"];
-  for (const z of [PLAZA.z - PLAZA.d / 2 + 2, PLAZA.z + PLAZA.d / 2 - 6]) {
-    const [a, b] = [PLAZA.x - PLAZA.w / 2 + 1, PLAZA.x + PLAZA.w / 2 - 1];
-    for (const x of [a, b]) yard.cylinder(0.07, 0.09, 5, WOOD, { p: [x, groundY(x, z) + 2.5, z] }, 5);
-    for (let i = 1; i < 36; i++) {
-      const x = a + ((b - a) * i) / 36;
-      const sag = Math.sin((Math.PI * i) / 36) * 0.7;
-      yard.cone(0.16, 0.4, flags[i % flags.length], { p: [x, groundY(x, z) + 4.6 - sag, z], r: [Math.PI, 0, 0] }, 3);
-    }
+
+  const office = facingCompass(SPOTS.walinagari, 90);
+  place("pusat", office, walinagari);
+  sign("walinagari", office, "KANTOR WALI NAGARI", office[3] / 2 + 1.55, 3.25, 5.4, "#fff8e1", "#7a2e22");
+
+  for (const block of FITTED.blocks) {
+    const info = OBSERVED[block.building];
+    if (info) place("pusat", facingCompass(block.rect, info.front), (b, w, d) => observed(b, info, w, d));
   }
-  KIOSKS.forEach((k, i) =>
-    place("pusat", k, (b, w, d) => {
-      for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) for (const z of [-d / 2 + 0.1, d / 2 - 0.1]) b.box([0.12, 2.4, 0.12], WOOD, { p: [x, 1.2, z] });
-      b.box([w + 0.5, 0.08, d + 0.7], "#9aa0a3", { p: [0, 2.45, 0.1], r: [0.1, 0, 0] });
-      b.box([w, 0.9, 0.7], ["#8a5a34", "#4a7f86", "#a2644a"][i % 3], { p: [0, 0.45, d / 2 - 0.4] });
-      for (let j = 0; j < 7; j++) b.blob(0.18, flags[(i + j) % flags.length], { p: [-w / 2 + 0.6 + j * 0.45, 1.05, d / 2 - 0.4] });
-    }),
-  );
-
-  place("pusat", facing(SPOTS.walinagari), (b, w, d) => {
-    hall(b, w, d, 3.6, "#f2e6c8", "#8e3b2f", false);
-    horns(b, w + 1.2, d * 0.75, 4.6, "#8e3b2f");
-    for (const x of [-w * 0.28, w * 0.28]) b.box([1.5, 1.3, 0.1], "#3f6272", { p: [x, 1.9, d / 2 + 0.02] });
-    b.box([1.6, 2.5, 0.1], WOOD, { p: [0, 1.25, d / 2 + 0.02] });
-    for (const x of [-w / 2 + 0.3, -1.3, 1.3, w / 2 - 0.3]) b.cylinder(0.13, 0.15, 3.2, WHITE, { p: [x, 1.6, d / 2 + 1.5] }, 8);
-    b.box([w, 0.2, 1.8], "#b8a488", { p: [0, 0.1, d / 2 + 0.9] });
-    b.box([w, 0.16, 1.9], "#8e3b2f", { p: [0, 3.25, d / 2 + 0.9], r: [0.12, 0, 0] });
+  // The walk between the mosque and the turquoise house: paving squares and a diamond rail.
+  place("masjid", MOSQUE, (b, w, d) => {
+    // Local -x is east.
+    for (let i = 0; i < 17; i++) for (let j = 0; j < 3; j++) b.box([0.95, 0.06, 1.25], (i + j) % 3 ? "#c9a196" : "#b0b0a6", { p: [-w / 2 - 1.4 - j, 0.12, -d / 2 + 1 + i * 1.3] });
+    b.group({ r: [0, Math.PI / 2, 0] }, () => diamondRail(b, -d / 2 + 0.5, d / 2 - 3, -w / 2 - 0.55, "#e9e6dc", 0.1));
   });
-  sign("walinagari", facing(SPOTS.walinagari), "KANTOR WALI NAGARI", facing(SPOTS.walinagari)[3] / 2 + 1.95, 3, 5, "#fff8e1", "#7a2e22");
 
   // SD 16: long green walls under red roofs, and the flag.
   SCHOOL.forEach((r, i) =>

@@ -9,6 +9,7 @@ import { NPCS, objective, wanted, type Action, type NpcId } from "@/shared/kampu
 import { BENCH, FIELD } from "@/shared/kampung/places";
 import { guide } from "@/shared/kampung/route";
 import { placeName } from "@/shared/kampung/world";
+import { MOTORED } from "@/shared/kampung/vehicles";
 import { useGame } from "@/store/game";
 import { kampungView as view, useKampung } from "@/store/kampung";
 import { Joystick } from "./Joystick";
@@ -19,7 +20,7 @@ import { line, MapArt } from "./kampung/MapArt";
 /** Metres across the little map. */
 const SPAN = 200;
 
-const snapshot = () => ({ x: view.x, z: view.z, yaw: view.yaw, dog: view.dog, bike: view.bike, riding: view.riding, sitting: view.sitting });
+const snapshot = () => ({ x: view.x, z: view.z, yaw: view.yaw, dog: view.dog, bike: view.bike, riding: view.riding, sitting: view.sitting, vehicle: view.vehicle, stamina: view.stamina, parked: view.parked, holding: view.holding, canPick: view.canPickShown });
 type Me = ReturnType<typeof snapshot>;
 
 /** A north-up map of the streets around the player; tap it for the whole village. */
@@ -42,6 +43,9 @@ function MiniMap({ me }: { me: Me }) {
           <circle key={id} cx={NPCS[id].at[0]} cy={NPCS[id].at[1]} r={wanted(progress, id) ? 6 : 3} fill={wanted(progress, id) ? "#ffb300" : "#1e88e5"} />
         ))}
         {!me.riding && <rect x={me.bike[0] - 5} y={me.bike[1] - 5} width={10} height={10} rx={3} fill="#00897b" stroke="white" strokeWidth={1.5} />}
+        {MOTORED.map((k) =>
+          me.riding && me.vehicle === k ? null : <rect key={k} x={me.parked[k][0] - 4} y={me.parked[k][1] - 4} width={8} height={8} rx={2} fill={k === "motor" ? "#c62828" : k === "matic" ? "#2f4f9e" : "#2f6f8f"} stroke="white" strokeWidth={1.5} />,
+        )}
         {progress.active?.chasing && <circle cx={me.dog[0]} cy={me.dog[1]} r={5} fill="#6d4124" />}
         {pin && <circle cx={pin.x} cy={pin.z} r={7} fill={waypoint ? "#29b6f6" : "#e53935"} stroke="white" strokeWidth={2} />}
         <path d="M0 -10 L6 7 L0 3 L-6 7 Z" fill="#111" transform={`translate(${me.x} ${me.z}) rotate(${180 - (me.yaw * 180) / Math.PI})`} />
@@ -99,6 +103,7 @@ export function KampungScreen() {
   const [me, setMe] = useState(snapshot);
   const [running, setRunning] = useState(false);
   const goal = objective(progress);
+  const trouble = useKampung((s) => s.trouble.level);
 
   useEffect(() => {
     // Development helper for automated play-testing.
@@ -116,10 +121,12 @@ export function KampungScreen() {
   const distance = lead ? Math.round(lead.left) : goal.at ? Math.round(Math.hypot(goal.at[0] - me.x, goal.at[1] - me.z)) : 0;
   const bearing = target ? (-(Math.atan2(target[0] - me.x, target[1] - me.z) - me.yaw) * 180) / Math.PI : 0;
 
-  const byBike = me.riding || Math.hypot(me.bike[0] - me.x, me.bike[1] - me.z) < 2.6;
+  // The vehicle within reach, if any.
+  const at = (x: number, z: number) => Math.hypot(x - me.x, z - me.z);
+  const handy = me.riding ? me.vehicle : at(me.bike[0], me.bike[1]) < 2.6 ? "sepeda" : (MOTORED.find((k) => at(me.parked[k][0], me.parked[k][1]) < (k === "mobil" ? 3.2 : 2.6)) ?? null);
   const place = placeName(me.x, me.z);
   const prompt =
-    !dialog && (near ? (near === "bench" ? (me.sitting ? "Berdiri" : "Duduk di lapau") : `Bicara dengan ${NPCS[near].name}`) : byBike && !me.riding ? "Naik sepeda" : null);
+    !dialog && (near ? (near === "bench" ? (me.sitting ? "Berdiri" : "Duduk di lapau") : `Bicara dengan ${NPCS[near].name}`) : handy && !me.riding ? `Naik ${handy}` : null);
 
   const answer = (action: Action) => {
     playClick();
@@ -146,12 +153,22 @@ export function KampungScreen() {
                 <Coins className="size-4 text-[#e0a000]" /> {progress.coins}
               </p>
               {me.riding && (
-                <p className="rounded-full bg-black/45 px-2 py-1 text-[11px] font-bold text-white">
+                <p className="rounded-full bg-black/45 px-2 py-1 text-[11px] font-bold text-white capitalize">
                   <Bike className="mr-1 inline size-4" />
-                  Bersepeda
+                  {me.vehicle}
+                </p>
+              )}
+              {trouble > 0 && (
+                <p data-testid="kampung-trouble" className="rounded-full bg-[#c62828] px-2 py-1 text-[11px] font-bold text-white">
+                  Warga kesal {"●".repeat(trouble)}
                 </p>
               )}
             </div>
+            {me.stamina < 0.99 && (
+              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-black/40" aria-label="Tenaga">
+                <div className="h-full bg-[#7cd35a]" style={{ width: `${me.stamina * 100}%` }} />
+              </div>
+            )}
             <p data-testid="kampung-goal" className="flex max-w-[55vw] items-center gap-2 rounded-2xl bg-black/45 px-3 py-1 text-xs font-bold text-white sm:max-w-sm">
               {target && <ArrowUp className={`size-5 shrink-0 ${lead ? "text-[#4fc3f7]" : "text-[#ffd54f]"}`} style={{ transform: `rotate(${bearing}deg)` }} />}
               <span>
@@ -196,7 +213,7 @@ export function KampungScreen() {
               <Joystick />
             ) : (
               <p className="rounded-full bg-black/35 px-3 py-1 text-[11px] font-bold text-white">
-                WASD jalan · Shift lari · Spasi lompat · E interaksi · F sepeda · M peta · Esc menu · seret/roda untuk kamera
+                WASD lari · C jalan · Shift sprint · Spasi lompat · J pukul · K tendang · E interaksi/ambil/lempar · F naik/turun · H klakson · M peta · Esc menu
               </p>
             )}
             <div className="pointer-events-auto flex flex-wrap items-end justify-end gap-2">
@@ -205,15 +222,35 @@ export function KampungScreen() {
                   {near === "bench" ? <Armchair className="size-5" /> : <MessageCircle className="size-5" />} {prompt}
                 </Button>
               )}
-              {byBike && (
+              {handy && (
                 <Button data-testid="kampung-bike" onClick={() => (view.mount = true)}>
-                  <Bike className="size-5" /> {me.riding ? "Turun" : "Naik sepeda"}
+                  <Bike className="size-5" /> {me.riding ? "Turun" : `Naik ${handy}`}
+                </Button>
+              )}
+              {(me.holding || me.canPick) && !near && (
+                <Button data-testid="kampung-pick" variant="green" onClick={() => (view.use = true)}>
+                  {me.holding ? "Lempar" : "Ambil"}
+                </Button>
+              )}
+              {!me.riding && (
+                <>
+                  <Button className="!px-4" data-testid="kampung-punch" onClick={() => (view.attack = "pukul")}>
+                    Pukul
+                  </Button>
+                  <Button className="!px-4" data-testid="kampung-kick" onClick={() => (view.attack = "tendang")}>
+                    Tendang
+                  </Button>
+                </>
+              )}
+              {touch && me.riding && (
+                <Button className="!px-4" onClick={() => (view.horn = true)}>
+                  Klakson
                 </Button>
               )}
               {touch && !me.riding && (
                 <>
                   <IconButton
-                    label="Lari"
+                    label="Sprint"
                     className={running ? "ring-4 ring-[#f58a21]" : ""}
                     onClick={() => {
                       view.run = !running;

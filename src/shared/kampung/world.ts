@@ -1,7 +1,7 @@
 /** The village as data: zones, collision, roads and fields. Pure, so it can be tested. */
 import { CLIFF, LANDMARKS, ROADS, type Rect } from "../../config/guguak";
 import { mulberry32 } from "../rng";
-import { CANOPIES, FENCES, FIELD, HOUSES, KIOSKS, LAPAU, MINARET, MOSQUE, PLAZA, SCHOOL, SPOTS } from "./places";
+import { CANOPIES, FENCES, FIELD, HOUSES, LAPAU, MINARET, MOSQUE, PLAZA, SCHOOL, SPOTS } from "./places";
 import { deckY, ground, KELOK, nearestOn, type Point } from "./terrain";
 
 export type { Point };
@@ -50,7 +50,7 @@ export const KELOK_WALLS: readonly Rect[] = (() => {
 })();
 
 /** Everything solid, filed by square. */
-export const SOLIDS: readonly Rect[] = [...HOUSES, ...SCHOOL, MOSQUE, MINARET, ...KIOSKS, ...FENCES, ...Object.values(SPOTS), LANDMARKS.toko, LAPAU, ...KELOK_WALLS];
+export const SOLIDS: readonly Rect[] = [...HOUSES, ...SCHOOL, MOSQUE, MINARET, ...FENCES, ...Object.values(SPOTS), LANDMARKS.toko, LAPAU, ...KELOK_WALLS];
 const grid = new Map<string, Rect[]>();
 for (const rect of SOLIDS) {
   const reach = Math.hypot(rect[2], rect[3]) / 2 + 1;
@@ -119,6 +119,22 @@ export function roadDistance(x: number, z: number): { d: number; x: number; z: n
     }
   }
   return best;
+}
+
+/** Whether a point is in a lane too narrow for a car, and on no wider road. */
+export function inGang(x: number, z: number) {
+  let narrow = false;
+  for (const [width, points] of ROADS) {
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1];
+      const [ex, ez] = [points[i][0] - ax, points[i][1] - az];
+      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+      if (Math.hypot(ax + ex * t - x, az + ez * t - z) > width / 2 + 0.3) continue;
+      if (width > 2.4) return false;
+      narrow = true;
+    }
+  }
+  return narrow;
 }
 
 /** The free spot on a road nearest to where something should stand; `aside` steps off the middle. */

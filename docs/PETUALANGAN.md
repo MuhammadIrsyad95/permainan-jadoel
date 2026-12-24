@@ -3,7 +3,7 @@
 Game utama baru: menjelajahi Jorong Guguak Tinggi (Nagari Guguak Tabek Sarojo, Kec. IV Koto, Agam). Kelereng dan
 Parok-Parok menjadi mini-game yang ditemukan di kampung.
 
-**Status: MVP open world bisa dimainkan** (24-12-2026, belum di-commit).
+**Status:** MVP di-commit dan di-push (`378dccb`, 24-12-2026). Peningkatan "mini GTA" dan penyempurnaan visual di bawah sudah di-commit lokal, belum di-push.
 
 ## Yang sudah ada
 
@@ -27,7 +27,43 @@ Nama warga fiktif. Tingkat keyakinan tiap tempat ada di `src/shared/kampung/plac
 tampil di peta besar. Rupa bangunan, tinggi tanah, lapangan, sawah, dan kolam adalah perkiraan. Satu bangunan OSM yang
 menimpa serambi masjid tidak digambar terpisah.
 
-## Performa (Edge di laptop; layar ukuran HP bukan HP asli)
+## Peningkatan mini GTA
+
+- **Gerak:** lari (WASD), jalan (C), sprint bertenaga (Shift), lompat.
+- **Aksi:** pukul (J), tendang (K), kombinasi pukul-pukul-tendang jadi tendangan putar; samsak, tumpukan kaleng, dan
+  batok kelapa yang bisa diambil dan dilempar (E). Anak-anak, orang tua, guru, dan tokoh selalu menghindar. Memukul
+  orang dewasa: teguran, lalu warga menolak bicara, lalu diantar ke masjid dan denda 10 koin. Halaman masjid bebas
+  perkelahian.
+- **Kendaraan:** sepeda, motor bebek, motor matic, pickup (F naik/turun, H klakson); roda berputar; pickup tidak bisa
+  masuk gang.
+- **Rupa:** permukaan dibuat di shader (seng berkarat, plester bernoda, papan, butiran), rumah papan berpondasi dan
+  bertangga, pagar berwarna, daun pada pohon, bambu, dan semak, parabola, jemuran, langit berawan, garis jalan dan
+  parit, perabot tepi jalan. Disesuaikan dengan pengamatan Street View (10 titik sekitar masjid, gang, dan kelok
+  bambu); jenis rumah tiap bangunan adalah **perkiraan**, bukan salinan rumah aslinya. Butiran dimatikan di kualitas
+  rendah.
+- Kode: `src/shared/kampung/combat.ts` dan `vehicles.ts` (diuji di `tests/kampung-gerak.test.ts`),
+  `src/game/kampung/actors.ts`, `targets.tsx`, `atmosphere.tsx`.
+- Resource Petualangan tidak dimuat saat main Kelereng atau Parok-Parok.
+- Karakter masih bergaya kartun; suara masih sintetis.
+
+## Kemiripan visual (25-12-2026)
+
+Dibandingkan dengan Street View (Mei 2022 dan Januari 2024) dari titik dan arah yang sama atau berdekatan. Gambar Street
+View hanya dilihat, tidak disimpan dan tidak dipakai sebagai aset.
+
+- **Dibuat ulang:** Masjid Jami' Rambuti dan menaranya, Kantor Wali Nagari, deretan lapau, rumah dua lantai toska, rumah
+  semen abu-abu, rumah putih bersalut salem, gedung berdinding seng (`src/shared/kampung/observed.ts`,
+  `src/game/kampung/observed.ts`).
+- **Jalan dan kelok:** sekitar masjid berpaving, tanpa garis cat; tembok kelok kuning dengan panah merah; tebing kelok
+  ditumbuhi bambu, semak, dan pohon. Kios dan bendera rekaan di halaman dihapus.
+- **Masih berbeda:** posisi dan ukuran mengikuti denah OpenStreetMap sehingga bisa bergeser beberapa meter; kebun berpagar
+  di utara masjid belum ada; spanduk, parkiran, dan barang dagangan jauh lebih sedikit; tebing kelok lebih jarang
+  daripada aslinya; rumah di luar titik amatan masih bentuk **perkiraan**.
+- **Performa belum dipastikan:** pengukuran terakhir (satu kali, build produksi) 54 / 31 / 55 FPS untuk kualitas
+  rendah / sedang / tinggi, dan 31 / 25 FPS dengan CPU diperlambat 4x (rendah / sedang). Lebih rendah daripada
+  pengukuran sebelumnya (49-61 FPS) dan angkanya tidak konsisten; perlu dicek di perangkat asli.
+
+## Performa MVP (Edge di laptop; layar ukuran HP bukan HP asli)
 
 Kualitas tinggi 37-74 draw call, 140-380 ribu segitiga, sekitar 60 FPS. Rendah: sekitar 38 draw call, 170 ribu
 segitiga, 58 FPS dengan CPU diperlambat 4x. Memori JS sekitar 75 MB dan tidak naik setelah keluar-masuk.
@@ -35,7 +71,7 @@ segitiga, 58 FPS dengan CPU diperlambat 4x. Memori JS sekitar 75 MB dan tidak na
 ## Belum ada
 
 Uji di HP asli, uji dengar suara, panjat pohon, misi tambahan bertema pekerjaan harian, waktu yang berubah (selalu
-sore). Di celah sangat sempit antar rumah kamera tertutup atap; karakter tampil sebagai siluet.
+sore). Di celah sangat sempit antar rumah kamera sangat dekat ke dinding.
 
 ## Denah dasar
 

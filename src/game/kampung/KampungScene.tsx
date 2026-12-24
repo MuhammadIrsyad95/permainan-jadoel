@@ -9,22 +9,27 @@ import { controls } from "@/game/controls/controlState";
 import { SignBoard } from "@/game/environment/Village";
 import * as sound from "@/lib/audio";
 import { CHASE_FROM, DOG_HOME, NPCS, SAFE, SPAWN, stepOf, tick, WARES, type NpcId } from "@/shared/kampung/missions";
-import { BENCH, LAPAU } from "@/shared/kampung/places";
+import { CALM, cool, MOVES, press, step, type Fighter } from "@/shared/kampung/combat";
+import { BENCH, LAPAU, MOSQUE, PLAZA } from "@/shared/kampung/places";
+import { drive, MOTORED, VEHICLES, type Motored, type VehicleKind } from "@/shared/kampung/vehicles";
 import { route } from "@/shared/kampung/route";
 import { deckY, groundY, nearestOn } from "@/shared/kampung/terrain";
-import { blocksView, inSawah, move, onRoad, PONDS, resolve, underCanopy, walkable, zoneOf, type Zone } from "@/shared/kampung/world";
+import { blocksView, inSawah, inGang, move, onRoad, PONDS, resolve, underCanopy, walkable, zoneOf, type Zone } from "@/shared/kampung/world";
 import { kampungView as view, useKampung, type Near } from "@/store/kampung";
 import { useQualityLevel, useSettings } from "@/store/settings";
+import { strike } from "./actors";
+import { leafTexture, Sky, surface, type Surface } from "./atmosphere";
 import { landmarks } from "./landmarks";
+import { Targets } from "./targets";
 import { KINDS, layout, type Kind } from "./layout";
 import { Beacon, KID_SCALE, Life } from "./life";
 import { dogGeometry, scenery, unitPieces } from "./models";
-import { bikeGeometry, walkerParts, type WalkerParts } from "./people";
+import { bikeGeometry, carGeometry, maticGeometry, motorGeometry, walkerParts, wheelGeometry, WHEELS, type WalkerParts } from "./people";
 import { fill, pool } from "./pool";
 
 const WALK = 3.2;
-const RUN = 6.8;
-const RIDE = 9.5;
+const RUN = 5.4;
+const SPRINT = 8.2;
 const DOG_SPEED = 5;
 /** Faster against a bicycle, or there is no chase. */
 const DOG_SPRINT = 7.6;
@@ -35,14 +40,19 @@ const SUN = new THREE.Vector3(-30, 24, 12);
 /** Back here if the dog catches up. */
 const CHECKPOINT = onRoad(70, 58);
 /** Roofs are seen from below as well; everything else is closed. */
-const TWO_SIDED: Kind[] = ["roof", "roofOld", "gable", "house"];
-const SHADOWED: Kind[] = ["wall", "plank", "roof", "roofOld", "gable", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "pole"];
+const TWO_SIDED: Kind[] = ["house"];
+/** Which surface each kind of piece wears; the rest are only speckled. */
+const WEARS: Partial<Record<Kind, Exclude<Surface, "grit">>> = { wall: "plaster", plank: "boards", roof: "sheet", roofOld: "sheet", gable: "sheet" };
+const LEAFY: Kind[] = ["leaves", "tufts", "bush"];
+const SHADOWED: Kind[] = ["wall", "plank", "roof", "roofOld", "gable", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "pole", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry"];
 /** Small fittings, drawn only up close. */
-const FITTINGS: Kind[] = ["door", "window", "shutter", "fence"];
+const FITTINGS: Kind[] = ["door", "window", "shutter", "fence", "steps", "laundry", "pot", "drum", "signboard", "cart", "scooter"];
 const TRIMMINGS: Kind[] = ["gutter", "pipe", "rice", "grass", "bush"];
 
-type Mode = "idle" | "move" | "ride" | "sit" | "air";
-type Motion = { current: { mode: Mode; speed: number } };
+type Mode = "idle" | "move" | "ride" | "drive" | "sit" | "air";
+type Motion = { current: { mode: Mode; speed: number; fight: Fighter } };
+/** No scrapping in the mosque yard. */
+const sacred = (x: number, z: number) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < 26 || Math.hypot(x - MOSQUE[0], z - MOSQUE[1]) < 24;
 
 /** The player: limbs that swing when walking, pump when running, and fold up to ride or sit. */
 function Walker({ parts, material, motion }: { parts: WalkerParts; material: THREE.Material; motion: Motion }) {
@@ -55,12 +65,14 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
   };
   const phase = useRef(0);
   useFrame((_, delta) => {
-    const { mode, speed } = motion.current;
+    const { mode, speed, fight } = motion.current;
     const ride = mode === "ride";
+    // In the saddle of a motorbike or the seat of a car, the legs are still.
+    const driving = mode === "drive";
     const sit = mode === "sit";
     const air = mode === "air";
     const moving = mode === "move";
-    const run = moving && speed > 4.6;
+    const run = moving && speed > 3.8;
     const was = Math.sin(phase.current);
     // Cadence follows the ground covered, so the feet do not slide.
     phase.current += delta * (ride ? speed * 0.8 : moving ? speed * (run ? 1.75 : 2.7) : 0);
@@ -71,18 +83,31 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
       group.rotation.x = THREE.MathUtils.damp(group.rotation.x, x, 16, delta);
       group.rotation.z = THREE.MathUtils.damp(group.rotation.z, z, 16, delta);
     };
-    const hip = ride ? 0.98 : sit ? 0.66 : 0.56 + Math.abs(stride) * (run ? 0.11 : 0.045);
+    // How far into a blow, out and back.
+    const swing = fight.move ? Math.sin(Math.PI * Math.min(1, fight.t / MOVES[fight.move].time)) : 0;
+    const blow = fight.move;
+    const hip = driving ? 0.82 : ride ? 0.98 : sit ? 0.66 : 0.56 + Math.abs(stride) * (run ? 0.11 : 0.045);
     if (hips.current) hips.current.position.y = THREE.MathUtils.damp(hips.current.position.y, hip, 14, delta);
-    bend(torso.current, ride ? 0.4 : run ? 0.34 : moving ? 0.08 : air ? 0.15 : 0);
+    bend(torso.current, ride ? 0.4 : driving ? 0.12 : blow === "tendang" ? -0.3 * swing : run ? 0.34 : moving ? 0.08 : air ? 0.15 : 0);
+    if (torso.current) torso.current.rotation.y = blow === "pukul" ? swing * 0.7 : blow === "pukul2" ? -swing * 0.7 : 0;
+    // The spinning kick turns the whole body round once.
+    if (hips.current) hips.current.rotation.y = blow === "putar" ? (fight.t / MOVES.putar.time) * Math.PI * 2 : 0;
     for (const i of [0, 1]) {
       const side = i === 0 ? -1 : 1;
       const turn = Math.sin(phase.current + i * Math.PI);
-      const thigh = ride ? -1.05 + turn * 0.3 : sit ? -1.55 : air ? -0.7 - i * 0.3 : stride * side * (run ? 1.15 : 0.65);
-      const knee = ride ? 1 - turn * 0.25 : sit ? 1.55 : air ? 1.2 : Math.max(0, -stride * side) * (run ? 1.9 : 0.8) + (run ? 0.25 : 0);
-      const arm = ride ? -1.25 : sit ? -0.5 : air ? -2.2 : -stride * side * (run ? 1.45 : 0.75) - (run ? 0.35 : 0);
+      let thigh = driving ? -1.4 : ride ? -1.05 + turn * 0.3 : sit ? -1.55 : air ? -0.7 - i * 0.3 : stride * side * (run ? 1.15 : 0.65);
+      let knee = driving ? 1.3 : ride ? 1 - turn * 0.25 : sit ? 1.55 : air ? 1.2 : Math.max(0, -stride * side) * (run ? 1.9 : 0.8) + (run ? 0.25 : 0);
+      let arm = driving || ride ? -1.25 : sit ? -0.5 : air ? -2.2 : -stride * side * (run ? 1.45 : 0.75) - (run ? 0.35 : 0);
+      // Index 0 is the left side, 1 the right.
+      if (blow === "pukul" || blow === "pukul2") {
+        const lead = blow === "pukul" ? 1 : 0;
+        arm = i === lead ? -1.65 * swing : -0.9 * swing;
+      }
+      if ((blow === "tendang" || blow === "putar") && i === 1) [thigh, knee] = [-1.75 * swing, 0.3 * (1 - swing)];
+      if (blow === "tendang" || blow === "putar") arm = -0.6 * swing;
       bend(limbs.current[i], thigh);
       bend(limbs.current[2 + i], knee);
-      bend(limbs.current[4 + i], arm, side * (ride ? 0.06 : air ? 0.5 : 0.18));
+      bend(limbs.current[4 + i], arm, side * (ride || driving ? 0.06 : air ? 0.5 : blow === "putar" ? 1.2 : 0.18));
     }
   });
   return (
@@ -194,10 +219,20 @@ export default function KampungScene() {
     const unit = unitPieces();
     return {
       ...unit,
+      scooter: motorGeometry(),
+      plaster: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      boards: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+      sheet: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }),
+      foliage: ((map) => new THREE.MeshLambertMaterial({ map, color: "#7fa84a", vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }))(leafTexture()),
       marks: landmarks(),
       view: scenery(),
       dog: dogGeometry(),
       bike: bikeGeometry(),
+      // Drivable ones have their wheels apart, so they can turn.
+      motor: motorGeometry(false),
+      matic: maticGeometry(false),
+      mobil: carGeometry(false),
+      wheels: Object.fromEntries(MOTORED.map((k) => [k, wheelGeometry(WHEELS[k].radius, WHEELS[k].tyre)])) as Record<Motored, THREE.BufferGeometry>,
       horizonMaterial: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
       patch: new THREE.CircleGeometry(0.34, 10).rotateX(-Math.PI / 2),
       // Shows the player's outline through whatever hides them.
@@ -206,12 +241,19 @@ export default function KampungScene() {
       patchMaterial: new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.25, depthWrite: false }),
     };
   }, []);
+  useEffect(() => {
+    const on = quality !== "low";
+    surface(assets.material, "grit", on);
+    surface(assets.roofMaterial, "grit", on);
+    for (const kind of ["plaster", "boards", "sheet"] as const) surface(assets[kind], kind, on);
+  }, [assets, quality]);
   const world = useMemo(() => layout(), []);
   const pools = useMemo(() => {
     const total = (kind: Kind) => world.reduce((sum, c) => sum + c.packed[kind].count, 0);
     return Object.fromEntries(
       KINDS.map((kind) => {
-        const mesh = pool(assets[kind], TWO_SIDED.includes(kind) ? assets.roofMaterial : assets.material, total(kind));
+        const worn = WEARS[kind];
+        const mesh = pool(assets[kind], LEAFY.includes(kind) ? assets.foliage : worn ? assets[worn] : TWO_SIDED.includes(kind) ? assets.roofMaterial : assets.material, total(kind));
         mesh.castShadow = SHADOWED.includes(kind);
         mesh.receiveShadow = kind === "wall" || kind === "plank" || kind === "porch" || kind === "terrace";
         return [kind, mesh];
@@ -225,15 +267,16 @@ export default function KampungScene() {
   const player = useRef<THREE.Group>(null);
   const shade = useRef<THREE.Mesh>(null);
   const bike = useRef<THREE.Mesh>(null);
+  const motored = useRef<Partial<Record<Motored, THREE.Group | null>>>({});
   const dog = useRef<THREE.Mesh>(null);
   const horizon = useRef<THREE.Mesh>(null);
-  const motion = useRef<{ mode: Mode; speed: number }>({ mode: "idle", speed: 0 });
+  const motion = useRef<{ mode: Mode; speed: number; fight: Fighter }>({ mode: "idle", speed: 0, fight: CALM });
   const heading = useRef(0);
   const height = useRef({ y: 0, vy: 0 });
   const speed = useRef(0);
   const keys = useRef(new Set<string>());
   const trail = useRef<[number, number][]>([]);
-  const timers = useRef({ zones: 1, save: 0, bark: 0, path: 0 });
+  const timers = useRef({ zones: 1, save: 0, bark: 0, path: 0, engine: 0, warned: 0 });
   const sounds = useRef(AMBIENCE.map((a, i) => i * 0.7 + a.every[0]));
   const eye = useRef(new THREE.Vector3());
   const distance = useRef(7);
@@ -246,8 +289,9 @@ export default function KampungScene() {
     () => () => {
       const a = assets;
       KINDS.forEach((kind) => a[kind].dispose());
-      [a.material, a.roofMaterial, a.dog, a.bike, a.horizonMaterial, a.patch, a.patchMaterial, a.ghost, a.ghostMaterial, ...a.view.land, a.view.fixtures, a.view.horizon].forEach((x) => x.dispose());
+      [a.material, a.roofMaterial, a.dog, a.bike, a.motor, a.matic, a.mobil, ...Object.values(a.wheels), a.horizonMaterial, a.patch, a.patchMaterial, a.ghost, a.ghostMaterial, ...a.view.land, a.view.fixtures, a.view.horizon].forEach((x) => x.dispose());
       a.marks.meshes.forEach((m) => m.geometry.dispose());
+      [a.plaster, a.boards, a.sheet, a.foliage, a.foliage.map!].forEach((x) => x.dispose());
     },
     [assets],
   );
@@ -270,6 +314,18 @@ export default function KampungScene() {
       view.mount = false;
       view.sitting = false;
       view.run = false;
+      view.vehicle = "sepeda";
+      view.attack = null;
+      view.stamina = 1;
+      // The motorbike waits by the lapau, the car on the road below the mosque.
+      const spot = (x: number, z: number): [number, number, number] => {
+        const [px, pz] = onRoad(x, z);
+        const [qx, qz] = onRoad(px + 3, pz + 3);
+        return [px, pz, Math.atan2(qx - px, qz - pz)];
+      };
+      view.holding = false;
+      view.parked = { motor: spot(LAPAU[0] - 6, LAPAU[1] - 6), matic: spot(PLAZA.x - 26, PLAZA.z - 22), mobil: spot(PLAZA.x + 24, PLAZA.z - 30) };
+      useKampung.setState({ trouble: { level: 0, cool: 0 } });
       view.dog = [DOG_HOME[0], DOG_HOME[1]];
       // A first arrival faces the mosque.
       if (Math.hypot(view.x - SPAWN[0], view.z - SPAWN[1]) < 3) view.yaw = -0.35;
@@ -289,7 +345,13 @@ export default function KampungScene() {
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
       if (e.code === "Space" && !e.repeat) view.jump = true;
       if (e.code === "KeyF" && !e.repeat) view.mount = true;
-      if (e.code === "KeyE" && !e.repeat) store.interact();
+      if (e.code === "KeyJ" && !e.repeat) view.attack = "pukul";
+      if (e.code === "KeyK" && !e.repeat) view.attack = "tendang";
+      if (e.code === "KeyH" && !e.repeat) view.horn = true;
+      if (e.code === "KeyE" && !e.repeat) {
+        if (store.near && !view.holding) store.interact();
+        else view.use = true;
+      }
       keys.current.add(e.code);
     };
     const held = keys.current;
@@ -304,7 +366,7 @@ export default function KampungScene() {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
-      if (view.riding) view.bike = [view.x, view.z];
+      if (view.riding && view.vehicle === "sepeda") view.bike = [view.x, view.z];
       view.riding = false;
       useKampung.getState().savePosition([view.x, view.z], view.bike);
       useKampung.setState({ dialog: null, near: null, note: null, panel: null });
@@ -347,21 +409,31 @@ export default function KampungScene() {
       view.dragged = false;
       view.draggedAt = state.clock.elapsedTime;
     }
-    // On and off the bicycle.
+    // Getting on and off whatever is at hand.
+    const stands = (kind: VehicleKind): readonly [number, number] => (kind === "sepeda" ? view.bike : [view.parked[kind][0], view.parked[kind][1]]);
     if (view.mount) {
       view.mount = false;
       if (view.riding) {
         view.riding = false;
-        view.bike = [view.x, view.z];
-        [view.x, view.z] = move([view.x, view.z], [view.x + Math.cos(heading.current) * 0.9, view.z - Math.sin(heading.current) * 0.9], 0.35);
-      } else if (!busy && Math.hypot(view.x - view.bike[0], view.z - view.bike[1]) < 2.6) {
-        view.riding = true;
-        view.sitting = false;
-        [view.x, view.z] = view.bike;
+        if (view.vehicle === "sepeda") view.bike = [view.x, view.z];
+        else view.parked[view.vehicle] = [view.x, view.z, heading.current];
         speed.current = 0;
-        sound.playBell();
+        const out = VEHICLES[view.vehicle].radius + 0.6;
+        [view.x, view.z] = move([view.x, view.z], [view.x + Math.cos(heading.current) * out, view.z - Math.sin(heading.current) * out], 0.35);
+      } else if (!busy) {
+        const reachable = (["sepeda", ...MOTORED] as const).find((k) => Math.hypot(view.x - stands(k)[0], view.z - stands(k)[1]) < (k === "mobil" ? 3.2 : 2.6));
+        if (reachable) {
+          view.vehicle = reachable;
+          view.riding = true;
+          view.sitting = false;
+          [view.x, view.z] = stands(reachable);
+          if (reachable !== "sepeda") heading.current = view.yaw = view.parked[reachable][2];
+          speed.current = 0;
+          sound.playBell();
+        }
       }
     }
+    const vehicle = view.riding ? VEHICLES[view.vehicle] : null;
 
     const moving = push > 0.15;
     // Getting up is just walking off.
@@ -373,39 +445,122 @@ export default function KampungScene() {
     h.y = Math.max(0, h.y + h.vy * delta);
     if (h.y === 0) h.vy = 0;
 
-    const running = view.run || Boolean(has("ShiftLeft", "ShiftRight")) || Math.hypot(controls.joystick.x, controls.joystick.y) > 0.97;
-    // Mud in the rice fields slows the feet, unless jumping over it.
-    const mud = h.y === 0 && inSawah(view.x, view.z) ? (view.riding ? 0.45 : 0.65) : 1;
-    // Pulling back on a bicycle brakes it rather than turning it round.
-    const braking = view.riding && ahead < -0.3 && Math.abs(side) < 0.6;
-    let goal = heading.current;
-    if (moving && !braking) {
-      const [fx, fz] = [Math.sin(view.yaw), Math.cos(view.yaw)];
-      goal = Math.atan2(fx * ahead - fz * side, fz * ahead + fx * side);
-      // A bicycle turns in an arc; feet turn quickly.
-      heading.current += Math.atan2(Math.sin(goal - heading.current), Math.cos(goal - heading.current)) * (1 - Math.exp(-(view.riding ? 4 : 12) * delta));
-      // The camera drifts round behind when going forwards.
-      if (ahead > 0.3 && state.clock.elapsedTime - view.draggedAt > 1.5) {
-        view.yaw += Math.atan2(Math.sin(goal - view.yaw), Math.cos(goal - view.yaw)) * delta * (view.riding ? 1.5 : 0.8);
+    // Punching and kicking, on foot only.
+    const t = timers.current;
+    let fight = motion.current.fight;
+    if (view.attack && !view.holding) {
+      if (!busy && !view.riding && !view.sitting) {
+        if (sacred(view.x, view.z)) {
+          if (state.clock.elapsedTime - t.warned > 4) {
+            t.warned = state.clock.elapsedTime;
+            store.update(store.progress, "Ini halaman masjid. Tidak boleh berkelahi di sini.");
+          }
+        } else {
+          const before = fight.move;
+          fight = press(fight, view.attack);
+          if (fight.move && !before) sound.playSwish();
+        }
+      }
+      view.attack = null;
+    }
+    const stepped = step(fight, delta);
+    motion.current.fight = stepped.fighter;
+    if (stepped.struck) {
+      if (stepped.struck === "tendang" || stepped.struck === "putar") view.kicked = true;
+      const hit = strike(stepped.struck, view.x, view.z, heading.current);
+      if (hit.includes("dewasa")) {
+        sound.playThud(2);
+        if (useKampung.getState().misbehaved()) {
+          [view.x, view.z] = SPAWN;
+          speed.current = 0;
+        }
+      } else if (hit.includes("anak") || hit.includes("lansia")) {
+        store.update(store.progress, "Mereka menghindar. Jangan ganggu anak-anak dan orang tua.");
       }
     }
-    const top = view.riding ? RIDE : running ? RUN : WALK;
-    const wish = moving && !braking ? top * push * mud : 0;
-    // Gathering speed and losing it both take a moment.
-    const rate = view.riding ? (braking ? 4.5 : wish > speed.current ? 1.6 : 0.9) : wish > speed.current ? 7 : 11;
-    speed.current = THREE.MathUtils.damp(speed.current, wish, rate, delta);
-    if (speed.current > 0.05) {
+    if (store.trouble.level && !store.panel) useKampung.setState({ trouble: cool(useKampung.getState().trouble, delta) });
+
+    const sprinting = !view.riding && moving && (view.run || Boolean(has("ShiftLeft", "ShiftRight"))) && view.stamina > 0.02;
+    view.stamina = Math.max(0, Math.min(1, view.stamina + delta * (sprinting ? -0.16 : 0.22)));
+    // A light touch on the stick walks; so does holding C.
+    const stick = Math.hypot(controls.joystick.x, controls.joystick.y);
+    const strolling = Boolean(has("KeyC")) || (stick > 0.15 && stick < 0.6);
+    // Mud in the rice fields slows the feet, unless jumping over it.
+    const mud = h.y === 0 && inSawah(view.x, view.z) ? (view.riding ? 0.45 : 0.65) : 1;
+
+    if (vehicle && view.vehicle !== "sepeda") {
+      // Motorbike and car are steered, not pointed.
+      const next = drive(vehicle, speed.current, heading.current, busy ? 0 : THREE.MathUtils.clamp(ahead, -1, 1) * mud, busy ? 0 : THREE.MathUtils.clamp(side, -1, 1), delta);
+      speed.current = next.speed;
+      heading.current = next.heading;
+      if (speed.current > 1 && state.clock.elapsedTime - view.draggedAt > 1.2) {
+        view.yaw += Math.atan2(Math.sin(heading.current - view.yaw), Math.cos(heading.current - view.yaw)) * Math.min(1, delta * 3);
+      }
+      t.engine -= delta;
+      if (t.engine < 0) {
+        t.engine = 0.1;
+        sound.playEngine(Math.abs(speed.current), view.vehicle === "mobil");
+      }
+    } else {
+      // Pulling back on a bicycle brakes it rather than turning it round.
+      const braking = view.riding && ahead < -0.3 && Math.abs(side) < 0.6;
+      let goal = heading.current;
+      if (moving && !braking) {
+        const [fx, fz] = [Math.sin(view.yaw), Math.cos(view.yaw)];
+        goal = Math.atan2(fx * ahead - fz * side, fz * ahead + fx * side);
+        // A bicycle turns in an arc; feet turn quickly.
+        heading.current += Math.atan2(Math.sin(goal - heading.current), Math.cos(goal - heading.current)) * (1 - Math.exp(-(view.riding ? 4 : 12) * delta));
+        // The camera drifts round behind when going forwards.
+        if (ahead > 0.3 && state.clock.elapsedTime - view.draggedAt > 1.5) {
+          view.yaw += Math.atan2(Math.sin(goal - view.yaw), Math.cos(goal - view.yaw)) * delta * (view.riding ? 1.5 : 0.8);
+        }
+      }
+      const top = view.riding ? VEHICLES.sepeda.top : sprinting ? SPRINT : strolling ? WALK * 0.7 : RUN;
+      // A blow plants the feet.
+      const planted = motion.current.fight.move && h.y === 0 ? 0.25 : 1;
+      const wish = moving && !braking ? top * (strolling ? 1 : push) * mud * planted : 0;
+      // Gathering speed and losing it both take a moment.
+      const rate = view.riding ? (braking ? 4.5 : wish > speed.current ? 1.6 : 0.9) : wish > speed.current ? 7 : 11;
+      speed.current = THREE.MathUtils.damp(speed.current, wish, rate, delta);
+    }
+    if (Math.abs(speed.current) > 0.05) {
       const way = heading.current;
       const from = [view.x, view.z] as const;
-      [view.x, view.z] = move(from, [view.x + Math.sin(way) * speed.current * delta, view.z + Math.cos(way) * speed.current * delta], view.riding ? 0.5 : 0.35);
+      const radius = vehicle ? vehicle.radius : 0.35;
+      const [fx, fz] = [Math.sin(way), Math.cos(way)];
+      [view.x, view.z] = move(from, [view.x + fx * speed.current * delta, view.z + fz * speed.current * delta], radius);
+      // A long vehicle also stops at its nose and tail.
+      if (vehicle?.reach) {
+        const end = vehicle.reach * Math.sign(speed.current);
+        const tip: [number, number] = [view.x + fx * end, view.z + fz * end];
+        const [cx, cz] = resolve(tip[0], tip[1], radius * 0.8);
+        [view.x, view.z] = resolve(view.x + cx - tip[0], view.z + cz - tip[1], radius);
+      }
+      if (view.riding && view.vehicle === "mobil" && inGang(view.x, view.z) && !inGang(from[0], from[1])) {
+        [view.x, view.z] = from;
+        speed.current = 0;
+        if (state.clock.elapsedTime - t.warned > 3) {
+          t.warned = state.clock.elapsedTime;
+          store.update(store.progress, "Gang terlalu sempit untuk mobil. Jalan kaki atau naik motor.");
+        }
+      }
       // Running into something takes the speed off.
-      if (Math.hypot(view.x - from[0], view.z - from[1]) < speed.current * delta * 0.3) speed.current *= 0.6;
+      if (Math.hypot(view.x - from[0], view.z - from[1]) < Math.abs(speed.current) * delta * 0.3) speed.current *= vehicle ? 0.3 : 0.6;
     }
-    if (view.riding) view.bike = [view.x, view.z];
+    if (view.riding && view.vehicle === "sepeda") view.bike = [view.x, view.z];
+    view.heading = heading.current;
+    view.speed = Math.abs(speed.current);
+    if (view.horn) {
+      view.horn = false;
+      if (view.riding) {
+        if (view.vehicle === "sepeda") sound.playBell();
+        else sound.playHorn();
+      }
+    }
 
     const floor = groundY(view.x, view.z);
-    motion.current.mode = view.riding ? "ride" : view.sitting ? "sit" : h.y > 0.05 ? "air" : speed.current > 0.3 ? "move" : "idle";
-    motion.current.speed = speed.current;
+    motion.current.mode = view.riding ? (view.vehicle === "sepeda" ? "ride" : "drive") : view.sitting ? "sit" : h.y > 0.05 ? "air" : speed.current > 0.3 ? "move" : "idle";
+    motion.current.speed = Math.abs(speed.current);
     if (view.sitting) {
       player.current?.position.set(BENCH[0], groundY(BENCH[0], BENCH[1]), BENCH[1]);
       if (player.current) player.current.rotation.y = LAPAU[4];
@@ -413,6 +568,8 @@ export default function KampungScene() {
       player.current?.position.set(view.x, floor + h.y, view.z);
       if (player.current) player.current.rotation.y = heading.current;
     }
+    // Inside the car the driver is out of sight.
+    if (player.current) player.current.visible = !(view.riding && view.vehicle === "mobil");
     if (shade.current) {
       shade.current.visible = !shadows || h.y > 0;
       shade.current.position.set(view.x, floor + 0.15, view.z);
@@ -420,9 +577,18 @@ export default function KampungScene() {
     const wheels = bike.current;
     if (wheels) {
       wheels.position.set(view.bike[0], groundY(view.bike[0], view.bike[1]) + 0.08, view.bike[1]);
-      if (view.riding) wheels.rotation.y = heading.current;
+      if (view.riding && view.vehicle === "sepeda") wheels.rotation.y = heading.current;
     }
-
+    for (const kind of MOTORED) {
+      const group = motored.current[kind];
+      if (!group) continue;
+      const driven = view.riding && view.vehicle === kind;
+      const [vx, vz, turn] = driven ? [view.x, view.z, heading.current] : view.parked[kind];
+      group.position.set(vx, groundY(vx, vz) + 0.08, vz);
+      group.rotation.y = turn;
+      // The first child is the body; the rest are wheels.
+      if (driven) for (let i = 1; i < group.children.length; i++) group.children[i].rotation.x += (speed.current * delta) / WHEELS[kind].radius;
+    }
     // The dog, following the player's own footsteps so it never gets stuck.
     const chasing = Boolean(store.progress.active?.chasing);
     if (chasing && !store.panel) {
@@ -459,12 +625,13 @@ export default function KampungScene() {
     }
 
     // What being here does: errand steps, things picked up, places found.
-    const change = tick(store.progress, [view.x, view.z], view.riding, view.dog);
+    const change = tick(store.progress, [view.x, view.z], view.riding && view.vehicle === "sepeda", view.dog);
     if (change.progress !== store.progress) {
       store.apply(change);
       if (change.caught) {
-        if (view.riding) view.bike = [view.x, view.z];
+        if (view.riding && view.vehicle === "sepeda") view.bike = [view.x, view.z];
         view.riding = false;
+        speed.current = 0;
         [view.x, view.z] = CHECKPOINT;
       } else if (change.progress.coins > store.progress.coins) sound.playFanfare();
       else if (stepOf(change.progress)?.kind !== "flee") sound.playScore();
@@ -481,7 +648,6 @@ export default function KampungScene() {
     }
     if (near !== store.near) store.setNear(near);
 
-    const t = timers.current;
     t.zones += delta;
     if (t.zones > 0.4) {
       t.zones = 0;
@@ -513,7 +679,7 @@ export default function KampungScene() {
     // Camera: behind and above, drawn in when a house would hide the player, and kept over the land.
     const lens = state.camera as THREE.PerspectiveCamera;
     const portrait = state.size.width < state.size.height;
-    const boom = ((portrait ? 9 : 7) + (view.riding ? 1 : 0)) * view.zoom;
+    const boom = ((portrait ? 7.6 : 5.6) + (view.riding ? VEHICLES[view.vehicle].boom : 0)) * view.zoom;
     const full = boom * Math.cos(view.pitch);
     /** How far back the camera can go that way before meeting a wall or its eaves. */
     const clear = (yaw: number) => {
@@ -536,10 +702,10 @@ export default function KampungScene() {
         free = clear(view.yaw);
       }
     }
-    // Squeezed between two walls, look down from above instead.
+    // Squeezed between two walls, stay close over the player's head, under the eaves.
     const squeezed = !sheltered && free < 1.6;
     const [fx, fz] = [Math.sin(view.yaw), Math.cos(view.yaw)];
-    const reach = Math.max(1.1, free);
+    const reach = squeezed ? Math.max(0.3, free - 0.2) : Math.max(1.1, free);
     distance.current = THREE.MathUtils.damp(distance.current, reach, reach < distance.current ? 14 : 3, delta);
     const back = distance.current;
     const [ex, ez] = [view.x - fx * back, view.z - fz * back];
@@ -548,22 +714,29 @@ export default function KampungScene() {
     const rim = view.x < -90 && !onBridge ? Math.max(0, 1 - nearestOn(CLIFF, view.x, view.z).d / 40) : 0;
     // Pushed in by a wall it stays low, under the eaves, and looks at the player.
     const open = Math.min(1, back / full);
-    let ey = floor + (squeezed ? 6.8 : 1.9 + (boom * Math.sin(view.pitch) - 0.4) * open * open) + rim * 7 + h.y * 0.4;
+    let ey = floor + (squeezed ? 2.45 : 1.9 + (boom * Math.sin(view.pitch) - 0.4) * open * open) + rim * 7 + h.y * 0.4;
     // A bank halfway must not cut the line of sight.
     if (!onBridge) ey = Math.max(ey, groundY(ex, ez) + 1.5, 2 * (groundY((view.x + ex) / 2, (view.z + ez) / 2) + 0.8) - floor - 0.9);
     eye.current.set(ex, ey, ez);
     if (lens.position.distanceTo(eye.current) > 30) lens.position.copy(eye.current);
     else lens.position.lerp(eye.current, 1 - Math.exp(-12 * delta));
-    const beyond = 3.5 * open * open + rim * 6;
+    const beyond = (squeezed ? 0.55 : 3.5 * open * open) + rim * 6;
     lens.lookAt(view.x + fx * beyond, floor + 1.2 - rim * 6 + h.y * 0.4, view.z + fz * beyond);
     if (process.env.NODE_ENV !== "production" && view.drone) {
       lens.position.set(view.x, floor + view.drone, view.z + view.drone * 0.02);
       lens.lookAt(view.x, floor, view.z);
     }
+    if (process.env.NODE_ENV !== "production" && view.photo) {
+      const { x, z, heading, pitch } = view.photo;
+      const [h, p] = [(heading * Math.PI) / 180, (pitch * Math.PI) / 180];
+      lens.position.set(x, groundY(x, z) + 2.5, z);
+      lens.lookAt(x + Math.sin(h) * 10, groundY(x, z) + 2.5 + Math.tan(p) * 10, z - Math.cos(h) * 10);
+    }
     state.scene.fog?.color.copy(HAZE);
     if (state.scene.background instanceof THREE.Color) state.scene.background.copy(HAZE);
-    const fov = portrait ? 68 : 55;
-    if (lens.fov !== fov) {
+    // The view widens with speed.
+    const fov = process.env.NODE_ENV !== "production" && view.photo ? 60 : THREE.MathUtils.damp(lens.fov, (portrait ? 68 : 56) + Math.min(10, Math.max(0, Math.abs(speed.current) - 5) * 2.2), 5, delta);
+    if (Math.abs(lens.fov - fov) > 0.02) {
       lens.fov = fov;
       lens.updateProjectionMatrix();
     }
@@ -590,8 +763,8 @@ export default function KampungScene() {
           if (kind === "house") return zone === "far";
           if (FITTINGS.includes(kind)) return zone === "near";
           if (TRIMMINGS.includes(kind)) return zone === "near" && !low;
-          if (low && (kind === "tree" || kind === "fruit" || kind === "banana" || kind === "cable")) return zone === "near";
-          if (kind === "tree" || kind === "palm") return zone !== "far" || quality === "high";
+          if (low && (kind === "tree" || kind === "fruit" || kind === "banana" || kind === "cable" || kind === "leaves")) return zone === "near";
+          if (kind === "tree" || kind === "palm" || kind === "leaves") return zone !== "far" || quality === "high";
           return zone !== "far";
         });
         fill(pools[kind], wanted.map((square) => square.packed[kind]));
@@ -601,6 +774,7 @@ export default function KampungScene() {
 
   return (
     <group>
+      <Sky haze={HAZE} />
       <Evening shadows={shadows} size={quality === "high" ? 2048 : 1024} />
       {assets.view.land.map((geometry, i) => (
         <mesh key={i} geometry={geometry} material={assets.material} receiveShadow />
@@ -625,6 +799,15 @@ export default function KampungScene() {
 
       <mesh ref={dog} geometry={assets.dog} material={assets.material} castShadow />
       <mesh ref={bike} geometry={assets.bike} material={assets.material} rotation-y={0.6} castShadow />
+      {MOTORED.map((kind) => (
+        <group key={kind} ref={(node) => void (motored.current[kind] = node)}>
+          <mesh geometry={assets[kind]} material={assets.material} castShadow />
+          {WHEELS[kind].at.map(([x, y, z], i) => (
+            <mesh key={i} geometry={assets.wheels[kind]} material={assets.material} position={[x, y, z]} />
+          ))}
+        </group>
+      ))}
+      <Targets material={assets.material} />
       {/* The safe yard, shown while the dog is after you. */}
       <SafeRing />
 

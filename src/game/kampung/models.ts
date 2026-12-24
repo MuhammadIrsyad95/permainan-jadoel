@@ -3,8 +3,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BRIDGE, RIVER, ROADS } from "@/config/guguak";
 import { Builder, seeded } from "@/game/environment/builder";
+import { onRoadBy } from "@/shared/kampung/houses";
 import { FIELD, MOSQUE, PLAZA } from "@/shared/kampung/places";
 import { GORGE_FLOOR, GRID, groundY, heights, land as landAt } from "@/shared/kampung/terrain";
+import { KELOK, nearestOn } from "@/shared/kampung/terrain";
 import { KELOK_WALLS, PONDS, SAWAH, type Plot } from "@/shared/kampung/world";
 
 const merged = (draw: (b: Builder) => void) => {
@@ -73,8 +75,50 @@ function corrugated(ridge: number, rust = 0) {
   return geometry;
 }
 
+/** Where each culm of a clump stands, and how tall it is. */
+const bambooTops: [number, number, number][] = (() => {
+  const r = seeded(29);
+  return Array.from({ length: 7 }, () => [(r() - 0.5) * 1.4, (r() - 0.5) * 1.4, 4.5 + r() * 3]);
+})();
+
+/** [x, y, z, radius, cards] */
+type Clump = [number, number, number, number, number];
+
+/** Balls of leaf cards, lit as if each ball were round. */
+function canopy(clumps: Clump[], card: number) {
+  const r = seeded(53);
+  const [position, normal, uv, color]: number[][] = [[], [], [], []];
+  const [at, out, right, up] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const [cx, cy, cz, radius, count] of clumps) {
+    for (let i = 0; i < count; i++) {
+      const [a, y] = [r() * 6.283, r() * 2 - 1];
+      const flat = Math.sqrt(1 - y * y);
+      out.set(Math.cos(a) * flat, y * 0.75, Math.sin(a) * flat);
+      at.set(cx, cy, cz).addScaledVector(out, radius * (0.45 + r() * 0.55));
+      right.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
+      up.crossVectors(right, out).normalize();
+      right.crossVectors(up, out).normalize();
+      // Darker underneath and deep inside.
+      const shade = 0.62 + 0.38 * Math.max(0, out.y + 0.45);
+      const corner = (u: number, v: number) => {
+        position.push(at.x + (right.x * (u - 0.5) + up.x * (v - 0.5)) * card, at.y + (right.y * (u - 0.5) + up.y * (v - 0.5)) * card, at.z + (right.z * (u - 0.5) + up.z * (v - 0.5)) * card);
+        normal.push(out.x, Math.max(0.15, out.y + 0.35), out.z);
+        uv.push(u, v);
+        color.push(shade, shade, shade);
+      };
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) corner(u, v);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  return geometry;
+}
+
 /** The footing that stands a little proud of a wall. */
-const footing = () => merged((b) => b.box([1.015, 0.17, 1.015], "#8f8779", { p: [0, 0.27, 0] }));
+const footing = () => merged((b) => b.box([1.015, 0.075, 1.015], "#8f8779", { p: [0, 0.12, 0] }));
 
 /** A unit box whose four faces are cut into upright strips and rows of slightly different shades. */
 function panelled(across: number, rows: number, spread: number, joints: boolean) {
@@ -189,11 +233,11 @@ export function unitPieces() {
     b.box([0.9, 0.04, 0.4], "#3b3f42", { p: [0, 0.82, 0] });
   });
   const tree = merged((b) => {
-    b.cylinder(0.16, 0.3, 2.4, "#6d4a2f", { p: [0, 1.2, 0] }, 6);
-    b.blob(1.45, "#4a7a32", { p: [0, 3.2, 0] });
-    b.blob(1.05, "#5f9440", { p: [0.85, 3.85, 0.3] });
-    b.blob(0.95, "#6b9c3c", { p: [-0.7, 3.95, -0.4] });
+    b.cylinder(0.15, 0.3, 2.6, "#6d4a2f", { p: [0, 1.3, 0] }, 7);
+    for (const [x, z, y] of [[0.5, 0.15, 2.9], [-0.45, -0.3, 3.0], [0.05, -0.1, 3.4]]) b.cylinder(0.05, 0.11, 1.4, "#6d4a2f", { p: [x * 0.7, y - 0.3, z * 0.7], r: [z * 0.8, 0, -x * 0.8] }, 5);
   });
+  const leaves = canopy([[0, 3.5, 0, 1.45, 30], [0.95, 3.0, 0.3, 0.9, 12], [-0.85, 3.3, -0.45, 0.95, 12], [0.1, 4.4, -0.1, 0.9, 12]], 1.05);
+  const tufts = canopy(bambooTops.map(([x, z, h]) => [x * 2.1, h - 0.4, z * 2.1, 0.75, 9] as Clump), 0.75);
   // A fruit tree: rounder, lower, dotted with fruit.
   const fruit = merged((b) => {
     b.cylinder(0.12, 0.2, 1.6, "#7a5536", { p: [0, 0.8, 0] }, 5);
@@ -232,15 +276,10 @@ export function unitPieces() {
     b.roof(1.05, 1.05, 0.35, 0.5, "#c9b7a6", { p: [0, 0.65, 0] });
   });
   const bamboo = merged((b) => {
-    const r = seeded(29);
-    for (let i = 0; i < 7; i++) {
-      const [x, z, h] = [(r() - 0.5) * 1.4, (r() - 0.5) * 1.4, 4.5 + r() * 3];
+    bambooTops.forEach(([x, z, h], i) => {
       const lean: [number, number, number] = [z * 0.2, 0, -x * 0.2];
       b.cylinder(0.04, 0.075, h, i % 2 ? "#a5b552" : "#8c9c3c", { p: [x * 1.25, h / 2, z * 1.25], r: lean }, 4);
-      for (const [dy, size] of [[0, 0.6], [-1.1, 0.45]]) {
-        b.blob(size, i % 2 ? "#5e8c2e" : "#7caa3a", { p: [x * (2.2 + dy * 0.25), h + dy, z * (2.2 + dy * 0.25)], s: [1, 0.45, 1] });
-      }
-    }
+    });
   });
   const rice = merged((b) => {
     for (const [x, z] of [[0, 0], [0.5, 0.3], [-0.4, 0.4], [0.2, -0.5]]) b.cone(0.18, 0.55, "#96bd3c", { p: [x, 0.27, z] }, 3);
@@ -248,11 +287,7 @@ export function unitPieces() {
   const grass = merged((b) => {
     for (const [x, z, h] of [[0, 0, 0.4], [0.18, 0.1, 0.28], [-0.14, 0.12, 0.32], [0.04, -0.17, 0.25]]) b.cone(0.07, h, "#7f9a3c", { p: [x, h / 2, z] }, 3);
   });
-  const bush = merged((b) => {
-    b.blob(0.45, "#3f7d36", { p: [0, 0.3, 0] });
-    b.blob(0.3, "#4f9040", { p: [0.35, 0.22, 0.1] });
-    for (const [x, y, z] of [[0.1, 0.7, 0.2], [-0.3, 0.5, 0.15], [0.4, 0.45, 0.2]]) b.blob(0.09, "#ffffff", { p: [x, y, z] });
-  });
+  const bush = canopy([[0, 0.34, 0, 0.42, 12], [0.3, 0.24, 0.12, 0.28, 6]], 0.46);
   const pole = merged((b) => {
     b.cylinder(0.09, 0.14, 7, "#8d8577", { p: [0, 3.5, 0] }, 6);
     b.box([1.3, 0.1, 0.1], "#6f685c", { p: [0, 6.7, 0] });
@@ -262,7 +297,50 @@ export function unitPieces() {
   const cable = merged((b) => b.box([0.025, 0.025, 1], "#2c2c2e"));
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const roofMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
-  return { wall, plank, roof, roofOld, gable, door, window, shutter, gutter, pipe, porch, terrace, stilt, fence, tree, fruit, palm, banana, house, bamboo, rice, grass, bush, pole, cable, material, roofMaterial };
+  // Things that crowd a village roadside.
+  const pot = merged((b) => {
+    b.cylinder(0.17, 0.12, 0.28, "#a5563a", { p: [0, 0.14, 0] }, 7);
+    b.blob(0.22, "#4f8a3a", { p: [0, 0.42, 0] });
+    b.blob(0.09, "#d9465a", { p: [0.1, 0.55, 0.08] });
+  });
+  const drum = merged((b) => {
+    b.cylinder(0.3, 0.3, 0.85, "#2f6a8f", { p: [0, 0.43, 0] }, 10);
+    for (const y of [0.22, 0.66]) b.cylinder(0.315, 0.315, 0.05, "#1f4a66", { p: [0, y, 0] }, 10);
+  });
+  const signboard = merged((b) => {
+    for (const x of [-0.5, 0.5]) b.box([0.07, 1.5, 0.07], "#6a6f73", { p: [x, 0.75, 0] });
+    b.box([1.25, 0.55, 0.06], "#1d7a4d", { p: [0, 1.6, 0] });
+    b.box([1.0, 0.08, 0.02], "#f3efe0", { p: [0, 1.68, 0.04] });
+    b.box([0.7, 0.08, 0.02], "#f3efe0", { p: [-0.1, 1.5, 0.04] });
+  });
+  const cart = merged((b) => {
+    b.box([1.3, 0.55, 0.7], "#2f7f86", { p: [0, 0.72, 0] });
+    b.box([1.24, 0.5, 0.62], "#cfe3e6", { p: [0, 1.24, 0] });
+    b.box([1.5, 0.08, 0.95], "#c8452f", { p: [0, 1.66, 0.04], r: [0.1, 0, 0] });
+    for (const x of [-0.6, 0.6]) b.box([0.05, 0.7, 0.05], "#d8d2c2", { p: [x, 1.3, 0.34] });
+    for (const x of [-0.55, 0.55]) b.cylinder(0.24, 0.24, 0.09, "#222222", { p: [x, 0.24, 0.3], r: [Math.PI / 2, 0, 0] }, 10);
+  });
+  // The masonry base old houses stand on, one unit each way, and the steps up to the door.
+  const plinth = merged((b) => {
+    b.box([1.02, 1, 1.02], "#9a9284", { p: [0, 0.5, 0] });
+    b.box([1.05, 0.14, 1.05], "#b9b0a0", { p: [0, 0.96, 0] });
+    for (const x of [-0.32, 0, 0.32]) b.box([0.12, 0.3, 1.04], "#4f4a44", { p: [x, 0.45, 0] });
+  });
+  const steps = merged((b) => {
+    for (let i = 0; i < 4; i++) b.box([1.5, 0.17, 0.26], i % 2 ? "#b4ab9a" : "#a79e8e", { p: [0, 0.6 - i * 0.17, 0.14 + i * 0.25] });
+  });
+  const dish = merged((b) => {
+    b.cylinder(0.03, 0.03, 0.6, "#8a8f94", { p: [0, 0.3, 0] }, 5);
+    b.add(new THREE.SphereGeometry(0.55, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.32), "#c9ccce", { p: [0, 1.0, 0.1], r: [Math.PI * 0.72, 0, 0] });
+    b.cylinder(0.012, 0.012, 0.5, "#6a6f73", { p: [0, 0.75, 0.3], r: [1.1, 0, 0] }, 4);
+  });
+  // A line of washing between two sticks.
+  const laundry = merged((b) => {
+    for (const x of [-1.2, 1.2]) b.box([0.06, 1.7, 0.06], "#8a6a45", { p: [x, 0.85, 0] });
+    b.box([2.4, 0.02, 0.02], "#555555", { p: [0, 1.62, 0] });
+    ["#c8402e", "#e8e2d0", "#2f6a8f", "#d9a520", "#7a4a8a"].forEach((hex, i) => b.box([0.34, 0.45 + (i % 2) * 0.2, 0.025], hex, { p: [-0.9 + i * 0.45, 1.38 - (i % 2) * 0.1, 0] }));
+  });
+  return { leaves, tufts, plinth, steps, dish, laundry, pot, drum, signboard, cart, wall, plank, roof, roofOld, gable, door, window, shutter, gutter, pipe, porch, terrace, stilt, fence, tree, fruit, palm, banana, house, bamboo, rice, grass, bush, pole, cable, material, roofMaterial };
 }
 
 type Line = readonly [width: number, points: readonly (readonly [number, number])[], color: string];
@@ -340,7 +418,8 @@ function land() {
     for (const [vx, , vz] of [a, b, d]) {
       // Lush and dry patches that fade into one another from corner to corner.
       const patch = Math.sin(vx * 0.071) * Math.cos(vz * 0.053) + Math.sin((vx + vz) * 0.023) + Math.sin(vx * 0.19 - vz * 0.16) * 0.35;
-      if (slope > 0.55) c.set(slope > 1 ? "#a8835e" : "#7d8a46");
+      // The banks of the bend are overgrown; only the gorge shows bare rock.
+      if (slope > 0.55) c.set(slope > 1 && nearestOn(KELOK, x, z).d > 45 ? "#a8835e" : "#5f7a37");
       else if (y < -30) c.set("#5f7c3e");
       else c.copy(plain).lerp(patch < 0 ? dry : lush, Math.min(1, Math.abs(patch) * 0.8));
       c.offsetHSL(0, 0, grain);
@@ -403,7 +482,7 @@ function paving(cx: number, cz: number, w: number, d: number, turn: number, shad
 /** Everything that lies or stands fixed on the land, as one piece. */
 function fixtures() {
   // A darker shoulder under every road, then the surface, then the middle worn paler.
-  const shoulders = ribbon(ROADS.map(([w, p]) => [w + 0.9, p, "#968762"] as const), 0.07);
+  const shoulders = ribbon(ROADS.map(([w, p]) => [w + 0.9, p, "#9b9484"] as const), 0.07);
   const roads = ribbon(ROADS.map(([w, p]) => [w, p, w > 3 ? "#767069" : "#b39a72"] as const), 0.12);
   const worn = ribbon(ROADS.map(([w, p]) => [w * 0.45, p, w > 3 ? "#847d75" : "#c1a87e"] as const), 0.14);
   const river = ribbon(RIVER.map((p) => [18, p, "#5b9fc4"] as const), 0.6, GORGE_FLOOR);
@@ -421,7 +500,7 @@ function fixtures() {
   const banks = sheets(PONDS.map((p) => ({ ...p, w: p.w + 1.6, d: p.d + 1.6, color: "#8a7a5a" })), 0.05);
   const [mx, mz, mw, md, mt] = MOSQUE;
   const yards = [
-    paving(PLAZA.x, PLAZA.z, PLAZA.w, PLAZA.d, 0, ["#c6baa2", "#c1b49b"], 0.1),
+    paving(PLAZA.x, PLAZA.z, PLAZA.w, PLAZA.d, 0, ["#aaa59a", "#a29d93"], 0.1, 1.2),
     paving(mx, mz, mw + 6, md + 6, mt, ["#d3c8ae", "#ccc0a6"], 0.09),
     paving(FIELD.x, FIELD.z, FIELD.w + 2, FIELD.d + 2, 0, ["#7fae4a", "#7aa846"], 0.08, 4),
     // Worn earth where the bridge lands.
@@ -429,9 +508,55 @@ function fixtures() {
   ];
   // The red and yellow walls of the bend.
   const walls = merged((b) => {
-    KELOK_WALLS.forEach(([x, z, w, d, turn], i) => b.box([w, 0.85, d], Math.floor(i / 2) % 2 ? "#c23b2e" : "#e8b32a", { p: [x, groundY(x, z) + 0.35, z], r: [0, turn, 0] }));
+    // Yellow parapets with red chevrons painted along them.
+    KELOK_WALLS.forEach(([x, z, w, d, turn]) => {
+      const along = Math.max(w, d);
+      b.group({ p: [x, groundY(x, z) + 0.35, z], r: [0, turn + (d > w ? Math.PI / 2 : 0), 0] }, () => {
+        const thick = Math.min(w, d);
+        b.box([along + 0.05, 0.85, thick], "#d9ac3c");
+        b.box([along + 0.05, 0.08, thick + 0.06], "#d8d2c0", { p: [0, 0.46, 0] });
+        for (const face of [-1, 1]) {
+          for (const half of [-1, 1]) b.box([0.62, 0.22, 0.02], "#a83a30", { p: [0, half * 0.19, face * (thick / 2 + 0.012)], r: [0, 0, -half * 0.75] });
+        }
+      });
+    });
   });
-  const parts = [shoulders, roads, worn, river, foam, fields, dikes, banks, ponds, ...yards, walls];
+  const clearOfRoads = ([x, z]: [number, number]) => onRoadBy([x, z, 0.2, 0.2, 0], 0.2) <= 0;
+  // Round the mosque and the office the street is laid with paving blocks, without any painted line.
+  const paved = ([x, z]: [number, number]) => Math.hypot(x, z + 30) < 85;
+  const blocks: Line[] = [];
+  for (const [width, points] of ROADS) {
+    for (let i = 1; i < points.length; i++) {
+      const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
+      const at = (t: number): [number, number] => [ax + ((bx - ax) * t) / n, az + ((bz - az) * t) / n];
+      for (let k = 0; k < n; k++) if (paved(at(k + 0.5))) blocks.push([width, [at(k), at(k + 1)], k % 2 ? "#97928a" : "#8f8a83"]);
+    }
+  }
+  const pavedRoads = ribbon(blocks, 0.15);
+  // None of the streets in the photographs has a painted line; only the ditch beside the asphalt.
+  const ditch: Line[] = [];
+  for (const [width, points] of ROADS) {
+    if (width <= 3) continue;
+    for (let i = 1; i < points.length; i++) {
+      const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (!length) continue;
+      const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+      const at = (t: number, off: number): [number, number] => [ax + ux * t - uz * off, az + uz * t + ux * off];
+      if (length < 4) continue;
+      for (const side of [-1, 1]) {
+        // In short lengths, left out wherever another road crosses.
+        for (let t = 0.6; t + 2 < length; t += 2) {
+          if (!paved(at(t + 1, 0)) && clearOfRoads(at(t + 1, side * (width / 2 + 0.55)))) {
+            ditch.push([0.32, [at(t, side * (width / 2 + 0.55)), at(t + 2, side * (width / 2 + 0.55))], "#4f4a3c"]);
+          }
+        }
+      }
+    }
+  }
+  const ditches = ribbon(ditch, 0.11);
+  const parts = [shoulders, roads, worn, pavedRoads, ditches, river, foam, fields, dikes, banks, ponds, ...yards, walls];
   const all = mergeGeometries(parts, false);
   parts.forEach((part) => part.dispose());
   return all;

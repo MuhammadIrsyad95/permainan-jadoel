@@ -15,9 +15,13 @@ import { FIELD, LAPAU, onRect, PLAZA } from "@/shared/kampung/places";
 import { groundY, type Point } from "@/shared/kampung/terrain";
 import { resolve } from "@/shared/kampung/world";
 import { kampungView as view, useKampung } from "@/store/kampung";
+import { useReaction, type Kind } from "./actors";
 import { bikeGeometry, bystander, type Pose } from "./people";
 
 export const KID_SCALE = 0.82;
+/** Who may be hit: not children, not the elderly, not those who teach or lead. */
+const kindOf = (height: number): Kind => (height < 1 ? "anak" : "dewasa");
+const RESPECTED: NpcId[] = ["amak", "datuak", "guru", "wali"];
 /** People further off than this are not drawn. */
 const PEOPLE = 70;
 const SKIN = ["#f1c29b", "#d99a6c", "#c68658", "#9c6440"];
@@ -77,6 +81,7 @@ function Npc({ id, material }: { id: NpcId; material: THREE.Material }) {
   const geometry = useOwned(() => bystander(style, pose), [style, pose]);
   const sign = useOwned(markGeometry, []);
   const yellow = useOwned(() => new THREE.MeshBasicMaterial({ color: "#ffc107" }), []);
+  const flinch = useReaction(RESPECTED.includes(id) ? "lansia" : kindOf(height), () => at);
   useFrame(({ camera, clock }) => {
     // A name right in front of the lens would fill the screen.
     if (tags.current) tags.current.visible = Math.hypot(camera.position.x - at[0], camera.position.z - at[1]) > 5 && near(at[0], at[1], 22);
@@ -88,7 +93,9 @@ function Npc({ id, material }: { id: NpcId; material: THREE.Material }) {
   });
   return (
     <group position={[at[0], groundY(at[0], at[1]), at[1]]}>
-      <mesh ref={body} geometry={geometry} material={material} scale={height * KID_SCALE} castShadow />
+      <group ref={flinch}>
+        <mesh ref={body} geometry={geometry} material={material} scale={height * KID_SCALE} castShadow />
+      </group>
       <group ref={tags}>
         <Tag text={name} y={1.75 * height} />
       </group>
@@ -124,6 +131,7 @@ function Traveller({ beat, start, speed, style, height, material, ride }: { beat
   const poses = useMemo(() => (ride ? [bystander(style, "ride")] : [bystander(style, "stepA"), bystander(style, "stand"), bystander(style, "stepB"), bystander(style, "stand")]), [style, ride]);
   useEffect(() => () => poses.forEach((g) => g.dispose()), [poses]);
   const cycle = useOwned(() => (ride ? bikeGeometry() : new THREE.BufferGeometry()), [ride]);
+  const flinch = useReaction(kindOf(height), () => [group.current?.position.x ?? 1e9, group.current?.position.z ?? 1e9]);
   useFrame(({ clock }) => {
     const g = group.current;
     if (!g || !body.current) return;
@@ -146,8 +154,10 @@ function Traveller({ beat, start, speed, style, height, material, ride }: { beat
   });
   return (
     <group ref={group}>
-      <mesh ref={body} geometry={poses[0]} material={material} scale={height * KID_SCALE} castShadow />
-      {ride && <mesh geometry={cycle} material={material} />}
+      <group ref={flinch}>
+        <mesh ref={body} geometry={poses[0]} material={material} scale={height * KID_SCALE} castShadow />
+        {ride && <mesh geometry={cycle} material={material} />}
+      </group>
     </group>
   );
 }
@@ -172,10 +182,17 @@ function idlers() {
 function Idler({ spot: [x, z, turn, pose, style, height], material }: { spot: ReturnType<typeof idlers>[number]; material: THREE.Material }) {
   const geometry = useOwned(() => bystander(style, pose), [style, pose]);
   const mesh = useRef<THREE.Mesh>(null);
+  const flinch = useReaction(kindOf(height), () => [x, z]);
   useFrame(() => {
     if (mesh.current) mesh.current.visible = near(x, z);
   });
-  return <mesh ref={mesh} geometry={geometry} material={material} position={[x, groundY(x, z), z]} rotation-y={turn} scale={height * KID_SCALE} />;
+  return (
+    <group position={[x, groundY(x, z), z]}>
+      <group ref={flinch}>
+        <mesh ref={mesh} geometry={geometry} material={material} rotation-y={turn} scale={height * KID_SCALE} />
+      </group>
+    </group>
+  );
 }
 
 /** The ball on the school field, and two kids after it. */
@@ -202,6 +219,13 @@ function Football({ material }: { material: THREE.Material }) {
     last.current = [view.x, view.z];
     if (!near(FIELD.x, FIELD.z, 90)) return;
     const gap = Math.hypot(b.x - view.x, b.z - view.z);
+    // A real kick sends it flying.
+    if (view.kicked && gap < 1.8) {
+      const [fx, fz] = [Math.sin(view.heading), Math.cos(view.heading)];
+      [b.vx, b.vz] = [fx * 15, fz * 15];
+      playKick();
+    }
+    view.kicked = false;
     if (gap < 1.1) {
       const push = Math.min(10, ran) * 1.15 + 1.5;
       // Mostly the way the player is running, so it can be dribbled.

@@ -2,16 +2,18 @@
 import * as THREE from "three";
 import { BUILDINGS, ROADS, type Rect } from "@/config/guguak";
 import { seeded } from "@/game/environment/builder";
+import { OBSERVED } from "@/shared/kampung/observed";
 import { chance, FENCES, FIELD, HOMES, onRect, PLAZA } from "@/shared/kampung/places";
-import { deckY, groundY } from "@/shared/kampung/terrain";
+import { deckY, groundY, KELOK } from "@/shared/kampung/terrain";
 import { BAMBOO, CHUNK, chunkKey, insideSolid, roadDistance, SAWAH, TREES, walkable } from "@/shared/kampung/world";
 import { pack, type Piece } from "./pool";
 
-export const KINDS = ["wall", "plank", "roof", "roofOld", "gable", "door", "window", "shutter", "gutter", "pipe", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "rice", "grass", "bush", "pole", "cable", "house"] as const;
+export const KINDS = ["wall", "plank", "roof", "roofOld", "gable", "door", "window", "shutter", "gutter", "pipe", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "rice", "grass", "bush", "pole", "cable", "pot", "drum", "signboard", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "house"] as const;
 export type Kind = (typeof KINDS)[number];
 
-const WALLS = ["#efe6cf", "#f3f0e7", "#e4d0ac", "#cadbcb", "#a9c8c2", "#e8c8c0", "#e9d9a0", "#cbc6bb", "#bfd0da"];
-const PLANKS = ["#a07c5a", "#88694f", "#6a958f", "#ac916d"];
+const WALLS = ["#f3f0e7", "#f3f0e7", "#efe6cf", "#efe6cf", "#e4d0ac", "#cadbcb", "#a9c8c2", "#e8c8c0", "#e9d9a0", "#b9b4a9", "#bfd0da"];
+const PLANKS = ["#e6e0cf", "#e6e0cf", "#d8d0b8", "#b7c1ae", "#8aa79c", "#6f9a78", "#a07c5a"];
+const FENCE_TINTS = ["#ffffff", "#ffffff", "#f2b3c2", "#c9e0bd", "#f3e6c4"];
 // Mostly corrugated sheet gone brown with rust, some painted red, some still bare.
 const ROOFS = ["#8c5a45", "#7a4e40", "#976248", "#a07052", "#8a6654", "#8f5540", "#a34a3c", "#ab5a48", "#a2a3a1", "#93999a", "#6d846f"];
 
@@ -67,13 +69,24 @@ export function layout() {
     const [bx, bz] = BUILDINGS[building];
     const look = (salt: number) => chance(bx, bz, salt);
     const choose = <T>(list: readonly T[], salt: number) => list[Math.floor(look(salt) * list.length)];
-    const boards = form === "stilt" || look(11) < 0.16;
+    const boards = form === "stilt" || (form !== "two" && look(11) < 0.34);
     const wall = boards ? choose(PLANKS, 12) : choose(WALLS, 12);
     const roof = choose(ROOFS, 13);
-    const raised = form === "stilt" ? 1 : 0;
+    // Old board houses stand up on a masonry base, with steps to the door.
+    const lifted = boards && form !== "stilt" && !porch;
+    const raised = form === "stilt" ? 1 : lifted ? 0.7 : 0;
     const height = (form === "two" ? 5.4 + look(14) * 0.5 : form === "stilt" ? 2.6 + look(14) * 0.3 : 2.85 + look(14) * 0.6) - (main ? 0 : 0.3);
     const base = groundY(x, z);
     const chunk = of(x, z);
+    // Modelled from observation elsewhere: only its sheet roof is laid here.
+    const seen = OBSERVED[building];
+    if (seen) {
+      const long = w >= d;
+      const covering = piece(x, base + seen.height + 0.04, z, long ? turn : turn + Math.PI / 2, (long ? w : d) + 0.5, seen.rise, (long ? d : w) + 0.5, seen.roof);
+      chunk.gable.push(covering);
+      chunk.house.push(piece(x, base - 0.8, z, turn, w, seen.height + 0.8, d, seen.roof));
+      continue;
+    }
     // The walls carry on a little into the ground, so a slope shows no gap.
     const foot = raised ? raised : -0.25;
     (boards ? chunk.plank : chunk.wall).push(piece(x, base + foot, z, turn, w, raised + height - foot, d, wall));
@@ -84,7 +97,8 @@ export function layout() {
     const [cx, cz] = onRect(rect, (right - left) / 2, (front - back) / 2);
     const along = rw >= rd;
     const top = base + raised + height;
-    const rise = 0.55 + Math.min(rw, rd) * (0.13 + look(15) * 0.09);
+    // Old roofs are steep; new ones lie flatter.
+    const rise = Math.min(2.6, 0.55 + Math.min(rw, rd) * (boards ? 0.24 + look(15) * 0.08 : 0.13 + look(15) * 0.09));
     const covering = piece(cx, top + 0.04, cz, along ? turn : turn + Math.PI / 2, along ? rw : rd, rise, along ? rd : rw, roof);
     (form === "gable" || form === "stilt" ? chunk.gable : look(16) < 0.4 ? chunk.roofOld : chunk.roof).push(covering);
 
@@ -114,7 +128,26 @@ export function layout() {
         }
       }
     }
-    if (raised) chunk.stilt.push(piece(x, base, z, turn, w, 1, d, "#ffffff"));
+    if (form === "stilt") chunk.stilt.push(piece(x, base, z, turn, w, 1, d, "#ffffff"));
+    if (lifted) {
+      chunk.plinth.push(piece(x, base - 0.25, z, turn, w, raised + 0.25, d, "#ffffff"));
+      if (main && open[0] && front >= 0.25) {
+        const length = w;
+        let bays = Math.floor((length - 0.3) / 2.1);
+        if (bays < 1) bays = 1;
+        const [sx, sz] = onSide(rect, 0, (Math.floor(look(17) * bays) - (bays - 1) / 2) * (length / bays), 0);
+        if (roadDistance(sx, sz).d > 2.4) chunk.steps.push(piece(sx, base, sz, turn, 0.85, 1, 0.6, "#ffffff"));
+      }
+    }
+    // A dish on some roofs, washing behind some houses.
+    if (main && look(19) < 0.14) {
+      const [sx, sz] = onRect(rect, w * 0.22, 0);
+      chunk.dish.push(piece(sx, top + rise * 0.45, sz, turn + look(20) * 2, 1, 1, 1, "#ffffff"));
+    }
+    if (main && open[2] && look(21) < 0.25) {
+      const [sx, sz] = onSide(rect, 2, 0, 1.2);
+      if (onOpenGround(sx, sz) && !insideSolid(sx, sz, 1.2) && roadDistance(sx, sz).d > 3) chunk.laundry.push(piece(sx, groundY(sx, sz), sz, turn, 1, 1, 1, "#ffffff"));
+    }
     if (porch) {
       const [px, pz] = onSide(rect, 0, 0, 0);
       (!boards && look(18) < 0.45 ? chunk.terrace : chunk.porch).push(piece(px, groundY(px, pz), pz, turn, w * 0.86, 1, porch, "#ffffff"));
@@ -131,7 +164,7 @@ export function layout() {
     }
     chunk.house.push(piece(x, base - 0.8, z, turn, w, (height + rise) * 0.95 + 0.8 + raised, d, roof));
   }
-  for (const [x, z, w, d, turn] of FENCES) of(x, z).fence.push(piece(x, groundY(x, z) - 0.05, z, turn, w, 1, d, "#ffffff"));
+  for (const [x, z, w, d, turn] of FENCES) of(x, z).fence.push(piece(x, groundY(x, z) - 0.05, z, turn, w, 1, d, FENCE_TINTS[Math.floor(chance(Math.round(x / 9), Math.round(z / 9), 40) * FENCE_TINTS.length)]));
 
   for (const [x, z, size] of TREES) {
     const roll = chance(x, z, 5);
@@ -183,6 +216,61 @@ export function layout() {
       }
       travelled -= length;
     }
+  }
+
+  // Roadside clutter: pots and drums by the verge, now and then a sign, a cart or a parked motorbike.
+  for (const [width, points] of ROADS) {
+    for (let i = 1; i < points.length; i++) {
+      const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (!length) continue;
+      const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+      for (let t = 4; t < length - 2; t += 7) {
+        const side = random() < 0.5 ? -1 : 1;
+        const roll = random();
+        const off = width / 2 + 0.95;
+        const [x, z] = [ax + ux * t - uz * off * side, az + uz * t + ux * off * side];
+        if (roll > 0.62 || !onOpenGround(x, z) || insideSolid(x, z, 0.75) || roadDistance(x, z).d < width / 2 + 0.6) continue;
+        // Facing the road it stands beside.
+        const facing = Math.atan2(uz * side, -ux * side);
+        const along = Math.atan2(ux, uz);
+        const y = groundY(x, z);
+        const chunk = of(x, z);
+        const put = (kind: Piece[], turn: number) => kind.push(piece(x, y, z, turn, 1, 1, 1, "#ffffff"));
+        if (roll < 0.3) put(chunk.pot, roll * 20);
+        else if (roll < 0.38) put(chunk.drum, roll * 9);
+        else if (roll < 0.5) put(chunk.scooter, along + (roll < 0.44 ? 0 : Math.PI));
+        else if (roll < 0.55) put(chunk.signboard, along);
+        else put(chunk.cart, facing);
+      }
+    }
+  }
+
+  // The bend runs through thick growth: clumps, palms and tall trees crowd both banks.
+  const jungle = seeded(23);
+  for (let i = 1; i < KELOK.length; i++) {
+    const [[ax, az], [bx, bz]] = [KELOK[i - 1], KELOK[i]];
+    const length = Math.hypot(bx - ax, bz - az);
+    const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+    for (let t = 0; t < length; t += 1.7) {
+      for (const side of [-1, 1]) {
+        const near = 4.6 + jungle() * 2;
+        for (const off of [near, near + 3 + jungle() * 4, near + 9 + jungle() * 7]) {
+          const [x, z] = [ax + ux * t - uz * off * side, az + uz * t + ux * off * side];
+          const roll = jungle();
+          if (!onOpenGround(x, z) || insideSolid(x, z, 1) || roadDistance(x, z).d < 4.2) continue;
+          const kind = off === near ? (roll < 0.55 ? "bush" : roll < 0.8 ? "banana" : "bamboo") : roll < 0.2 ? "bamboo" : roll < 0.28 ? "palm" : roll < 0.72 ? "bush" : "tree";
+          const size = kind === "bush" ? (off === near ? 1.3 + jungle() : 2.4 + jungle() * 1.8) : kind === "banana" ? 0.7 + jungle() * 0.4 : 0.8 + jungle() * 0.6;
+          of(x, z)[kind].push(piece(x, groundY(x, z) - 0.25, z, roll * 60, size, size, size, "#ffffff"));
+        }
+      }
+    }
+  }
+
+  // Leaves sit exactly where their trunks do.
+  for (const c of chunks.values()) {
+    c.leaves = [...c.tree, ...c.fruit];
+    c.tufts = c.bamboo;
   }
 
   return [...chunks].map(([key, c]) => {

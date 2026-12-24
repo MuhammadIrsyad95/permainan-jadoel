@@ -1,6 +1,8 @@
 /** Petualangan Guguak Tinggi: what the screen shows, and the progress kept on this device. */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { PEACE, offend, FINE, type Button, type Trouble } from "@/shared/kampung/combat";
+import type { Motored, VehicleKind } from "@/shared/kampung/vehicles";
 import { BIKE_HOME, choose, NEW_PROGRESS, restore, SPAWN, talk, type Action, type Change, type Dialog, type NpcId, type Progress } from "@/shared/kampung/missions";
 import { LAPAU } from "@/shared/kampung/places";
 import { route } from "@/shared/kampung/route";
@@ -13,7 +15,7 @@ export const kampungView = {
   /** Where the camera looks: forward = (sin, cos). */
   yaw: Math.PI,
   /** How high the camera looks down from, and how far back it sits. */
-  pitch: 0.36,
+  pitch: 0.24,
   zoom: 1,
   /** Set by the drag layer; the scene notes when, so the camera does not fight the player. */
   dragged: false,
@@ -25,11 +27,31 @@ export const kampungView = {
   riding: false,
   /** Where the bicycle is parked (or being ridden). */
   bike: [BIKE_HOME[0], BIKE_HOME[1]] as [number, number],
+  /** A punch or kick asked for, taken by the scene. */
+  attack: null as Button | null,
+  /** Which way the player faces and how fast they go, for those who must get clear. */
+  heading: Math.PI,
+  speed: 0,
+  /** Set for a moment when a kick lands, for the ball. */
+  kicked: false,
+  /** 0..1, spent by sprinting. */
+  stamina: 1,
+  /** What is being ridden when `riding`, and where the others stand: [x, z, heading]. */
+  vehicle: "sepeda" as VehicleKind,
+  parked: { motor: [0, 0, 0], matic: [0, 0, 0], mobil: [0, 0, 0] } as Record<Motored, [number, number, number]>,
+  /** E was pressed with nobody to talk to: pick up or throw. */
+  use: false,
+  holding: false,
+  canPick: false,
+  canPickShown: false,
+  horn: false,
   /** Get on or off; set by the button or the F key, handled by the scene. */
   mount: false,
   sitting: false,
   /** Development only: look straight down from this height, to check the layout. */
   drone: 0,
+  /** Development only: a fixed camera for comparing with a street photograph. Heading in compass degrees. */
+  photo: null as null | { x: number; z: number; heading: number; pitch: number },
 };
 
 export type Near = NpcId | "bench" | null;
@@ -45,6 +67,10 @@ interface KampungState {
   panel: Panel;
   /** Off playing marbles or Parok from the village, so the way back is offered. */
   visiting: boolean;
+  /** How cross the village is after rough behaviour; forgotten on leaving. */
+  trouble: Trouble;
+  /** A grown-up was hit. Returns true when the player is to be taken home. */
+  misbehaved: () => boolean;
   /** Where the player asked to be led, and the way there. */
   waypoint: Point | null;
   path: Point[] | null;
@@ -71,6 +97,20 @@ export const useKampung = create<KampungState>()(
       note: null,
       panel: null,
       visiting: false,
+      trouble: PEACE,
+      misbehaved: () => {
+        const trouble = offend(get().trouble);
+        const taken = trouble.level === 3;
+        const said = [
+          "Hei! Jangan main pukul. Itu orang, bukan karung.",
+          "Warga kesal. Mereka tidak mau diajak bicara dulu.",
+          `Datuak menegurmu dan mengantarmu ke masjid. Denda ${FINE} koin.`,
+        ][trouble.level - 1];
+        const { progress } = get();
+        set({ trouble: taken ? PEACE : trouble, dialog: null });
+        get().update(taken ? { ...progress, coins: Math.max(0, progress.coins - FINE) } : progress, said);
+        return taken;
+      },
       waypoint: null,
       path: null,
       setNear: (near) => set({ near }),
@@ -82,7 +122,9 @@ export const useKampung = create<KampungState>()(
           // Seen from the front, not through the lapau wall.
           if (kampungView.sitting) kampungView.yaw = LAPAU[4] + Math.PI;
         }
-        else if (near) set({ dialog: talk(progress, near) });
+        else if (near && get().trouble.level >= 2) {
+          set({ dialog: { name: "Warga", text: "Tenangkan dirimu dulu. Nanti saja bicaranya.", options: [{ label: "Maaf", action: "close" }] } });
+        } else if (near) set({ dialog: talk(progress, near) });
       },
       answer: (action) => {
         const change = choose(get().progress, action);
