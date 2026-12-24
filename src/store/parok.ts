@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { CharacterLook } from "@/config/character";
 import { PAROK, type KolokColor } from "@/config/parok";
+import { claimable, type Card } from "@/shared/parok/cards";
 import { createParokMatch, finishThrow, stopMatch, thrower, type ParokMatch } from "@/shared/parok/match";
 import type { Throw } from "@/shared/parok/physics";
 
@@ -35,10 +36,16 @@ interface ParokState {
   ante: number;
   seats: Seat[];
   match: ParokMatch | null;
+  /** Cards just claimed, still on their way to their new owner. */
+  won: Card[];
+  /** The player is out and chose to watch the others finish. */
+  watching: boolean;
   matchId: number;
   phase: ParokPhase;
   paused: boolean;
   set: (patch: Partial<Choices>) => void;
+  watch: () => void;
+  clearWon: () => void;
   start: (seats: Seat[]) => void;
   /** The human lets go of the pull. */
   throwNow: (shot: Throw) => void;
@@ -60,10 +67,14 @@ export const useParok = create<ParokState>()(
       ante: PAROK.ante,
       seats: [],
       match: null,
+      won: [],
+      watching: false,
       matchId: 0,
       phase: "aim",
       paused: false,
       set: (patch) => set(patch),
+      watch: () => set({ watching: true }),
+      clearWon: () => set({ won: [] }),
       start: (seats) => {
         parokAim.aim = 0;
         parokAim.request = null;
@@ -73,6 +84,8 @@ export const useParok = create<ParokState>()(
           matchId: s.matchId + 1,
           phase: "aim",
           paused: false,
+          won: [],
+          watching: false,
         }));
       },
       throwNow: (shot) => {
@@ -85,12 +98,13 @@ export const useParok = create<ParokState>()(
         const { match } = get();
         if (!match) return;
         parokAim.aim = 0;
-        set({ match: finishThrow(match, rest, Math.random), phase: "aim" });
+        // One update, so the claimed cards never vanish for a frame.
+        set({ match: finishThrow(match, rest, Math.random), won: claimable(rest.cards), phase: "aim" });
       },
       stop: () => set((s) => ({ match: s.match && stopMatch(s.match), phase: "aim", paused: false })),
       leave: () => {
         parokAim.request = null;
-        set({ match: null, phase: "aim", paused: false });
+        set({ match: null, won: [], phase: "aim", paused: false });
       },
     }),
     {

@@ -7,7 +7,7 @@ import { Modal } from "@/components/screens/Overlays";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Panel, Segmented } from "@/components/ui/Panel";
 import { OUTFITS, type CharacterLook } from "@/config/character";
-import { PAROK, PAROK_FRIENDS, type KolokColor } from "@/config/parok";
+import { KOLOK_COLORS, PAROK, PAROK_FRIENDS, type KolokColor } from "@/config/parok";
 import { useFullscreen, useIsPortrait, useIsTouch } from "@/hooks/useDevice";
 import { pullShot } from "@/shared/parok/aim";
 import { parokWinners, thrower, type ParokMatch } from "@/shared/parok/match";
@@ -35,8 +35,8 @@ function seatsFor(name: string, character: string, color: KolokColor, friends: n
 }
 
 const stepsFor = (ante: number) => [
-  ["Pilih warna kolok", "Kolok merah atau hijau. Putar dan perbesar dulu di layar awal."],
-  ["Tumpukan kartu", `Setiap pemain menaruh ${ante} kartu di dalam kotak, ${PAROK.throwDistance} meter di depanmu.`],
+  ["Pilih kolok", "Semua kolok sama kuat; bedanya hanya rupa. Putar dan perbesar dulu di layar awal."],
+  ["Tumpukan kartu", `Setiap pemain menaruh ${ante} kartu di dalam kotak, ${PAROK.throwDistance} meter di depanmu. Setelah semua melempar, giliran berikutnya dari sisi seberang.`],
   ["Bidik dan atur tenaga", "Tekan layar lalu tarik ke belakang. Makin jauh tarikan, makin kuat; arah tarikan menentukan arah lemparan."],
   ["Lepas untuk melempar", "Kolok keluar dari tangan kanan dan putarannya membawanya sedikit ke kanan. Bidik agak ke kiri dan perkirakan tenaganya."],
   ["Aturan klaim", "Kartu jadi milikmu hanya kalau SELURUHNYA di luar garis kotak dan tidak lagi menyentuh tumpukan, langsung maupun lewat kartu lain."],
@@ -106,7 +106,7 @@ function Setup() {
         </div>
         </div>
         <div className="flex flex-col gap-2">
-          <h3 className="font-display text-wood">Warna kolok</h3>
+          <h3 className="font-display text-wood">Pilih kolok</h3>
           <div data-testid="kolok-preview" className="h-36 overflow-hidden rounded-2xl border-3 border-[#c79550] bg-gradient-to-b from-[#fff3d6] to-[#d9a86a] short:h-28">
             <KolokPreview color={color} />
           </div>
@@ -114,10 +114,7 @@ function Setup() {
           <Segmented<KolokColor>
             value={color}
             onChange={(value) => set({ color: value })}
-            options={[
-              { value: "merah", label: "Kolok Merah" },
-              { value: "hijau", label: "Kolok Hijau" },
-            ]}
+            options={(Object.keys(KOLOK_COLORS) as KolokColor[]).map((value) => ({ value, label: KOLOK_COLORS[value].label }))}
           />
         <div>
           <h3 className="font-display mb-1 text-wood">Lama permainan</h3>
@@ -281,7 +278,7 @@ function Playing({ match }: { match: ParokMatch }) {
         </div>
         <div className="mt-1.5 w-fit max-w-[60vw] rounded-xl bg-black/45 px-3 py-1 text-xs font-bold text-white">
           <p>
-            Babak {match.round} · {match.ground.length} kartu di tumpukan &amp; arena
+            Babak {match.round} · Sisi {match.cycle % 2 ? 2 : 1} · {match.ground.length} kartu di arena
           </p>
           <p className="opacity-80" data-testid="parok-order">
             {later.length ? `Berikutnya: ${later.join(" → ")}` : "Berikutnya: diurutkan dari kolok terjauh"}
@@ -353,6 +350,7 @@ export function ParokScreen() {
   const match = useParok((s) => s.match);
   const paused = useParok((s) => s.paused);
   const tutorialSeen = useParok((s) => s.tutorialSeen);
+  const watching = useParok((s) => s.watching);
   const touch = useIsTouch();
   const portrait = useIsPortrait();
   const [keepPortrait, setKeepPortrait] = useState(false);
@@ -377,6 +375,19 @@ export function ParokScreen() {
       {!match ? <Setup /> : <Playing match={match} />}
       {match && !match.over && !tutorialSeen && <Tutorial ante={match.ante} />}
       {match?.over && <Result match={match} />}
+      {match && !match.over && match.players[0].out && !watching && (
+        <Modal title="Kamu Kehabisan Kartu">
+          <p className="mb-3 text-sm font-bold text-wood/80">Stokmu habis, jadi kamu gugur. Teman-temanmu masih bermain.</p>
+          <div className="flex flex-col gap-2">
+            <Button variant="primary" onClick={() => useParok.getState().watch()}>
+              Tonton sampai selesai
+            </Button>
+            <Button onClick={() => useParok.getState().stop()}>
+              <Trophy className="size-5" /> Akhiri &amp; lihat hasil
+            </Button>
+          </div>
+        </Modal>
+      )}
       {match && !match.over && paused && (
         <Modal title="Jeda">
           <div className="flex flex-col gap-2">

@@ -39,6 +39,81 @@ function tone(freq: number, duration: number, volume: number, type: OscillatorTy
   osc.stop(start + duration);
 }
 
+let noise: AudioBuffer | null = null;
+function noiseBuffer(audio: AudioContext) {
+  if (!noise) {
+    noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  return noise;
+}
+
+/** A short burst of filtered noise: paper, dirt, air. */
+function hiss(freq: number, duration: number, volume: number, delay = 0, endFreq = freq) {
+  if (!ctx || !master || !enabled) return;
+  const start = ctx.currentTime + delay;
+  const source = ctx.createBufferSource();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  source.buffer = noiseBuffer(ctx);
+  filter.type = "bandpass";
+  filter.Q.value = 0.9;
+  filter.frequency.setValueAtTime(freq, start);
+  filter.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  source.connect(filter).connect(gain).connect(master);
+  source.start(start, Math.random() * 0.4);
+  source.stop(start + duration);
+}
+
+/** The shard leaving the hand. */
+export function playRelease(power: number) {
+  hiss(700 + power * 500, 0.18, 0.25 + power * 0.2, 0, 2200);
+}
+
+/** A shard into a stack of cards; `strength` is 0..1. */
+export function playCardHit(strength: number) {
+  tone(180, 0.09, 0.2 + strength * 0.3, "triangle", 0, 70);
+  hiss(2600, 0.09, 0.25 + strength * 0.35);
+}
+
+/** Cards fluttering down. */
+export function playCardFall() {
+  [0, 0.03, 0.07].forEach((delay) => hiss(3200 + Math.random() * 1800, 0.05, 0.14, delay));
+}
+
+let scrape: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+/**
+ * The shard dragging over dirt: 0..1 while the throw lasts (0 while it is off the
+ * ground, so a hop does not restart the sound), and below 0 to end it.
+ */
+export function setScrape(level: number) {
+  if (!ctx || !master) return;
+  if (level < 0 || !enabled) {
+    scrape?.source.stop();
+    scrape = null;
+    return;
+  }
+  if (!scrape) {
+    if (level === 0) return;
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = noiseBuffer(ctx);
+    source.loop = true;
+    filter.type = "bandpass";
+    filter.frequency.value = 1100;
+    filter.Q.value = 0.7;
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(master);
+    source.start();
+    scrape = { source, gain };
+  }
+  scrape.gain.gain.setTargetAtTime(Math.min(1, level) * 0.22, ctx.currentTime, 0.03);
+}
+
 /** Glass on glass; `strength` is 0..1. */
 export function playClack(strength: number) {
   if (!ctx || ctx.currentTime - lastClack < 0.025) return;

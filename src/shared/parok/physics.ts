@@ -32,6 +32,8 @@ export interface Puff {
 
 export interface StepEvents {
   dust: Puff[];
+  /** Cards that came down on the ground during this step. */
+  landed: number;
   /** The kolok struck cards during this step; 0..1 loudness. */
   hit: number;
 }
@@ -41,6 +43,8 @@ interface Motion {
   vz: number;
   vy: number;
   spin: number;
+  /** Where this card's fall ends. */
+  floor: number;
 }
 
 export class ThrowSim {
@@ -57,7 +61,8 @@ export class ThrowSim {
   private pile: Set<number>;
   private pileHit = false;
 
-  constructor(cards: readonly Card[], shot: Throw, seed: number) {
+  /** `side` 1 throws from +z towards the box, -1 from the opposite line. */
+  constructor(cards: readonly Card[], shot: Throw, seed: number, side: 1 | -1 = 1) {
     this.cards = cards.map((c) => ({ ...c }));
     this.random = mulberry32(seed);
     this.pile = heldCards(this.cards);
@@ -67,14 +72,14 @@ export class ThrowSim {
     const speed = throwSpeed(shot.power) * (1 + this.signed() * 0.025);
     this.spinRate = 2.1 + this.random() * 1.3;
     this.kolok = {
-      x: PAROK.release.x,
+      x: side * PAROK.release.x,
       y: PAROK.release.y,
-      z: PAROK.throwDistance,
+      z: side * PAROK.throwDistance,
       angle: this.signed() * 0.4,
       tilt: 0,
-      vx: Math.sin(heading) * speed,
+      vx: side * Math.sin(heading) * speed,
       vy: 0.25 + this.random() * 0.2,
-      vz: -Math.cos(heading) * speed,
+      vz: -side * Math.cos(heading) * speed,
     };
   }
 
@@ -83,12 +88,12 @@ export class ThrowSim {
   }
 
   step(): StepEvents {
-    const events: StepEvents = { dust: [], hit: 0 };
+    const events: StepEvents = { dust: [], landed: 0, hit: 0 };
     if (this.done) return events;
     this.time += STEP;
     this.moveKolok(events);
     this.strikeCards(events);
-    this.moveCards();
+    this.moveCards(events);
 
     const k = this.kolok;
     const stopped = Math.hypot(k.vx, k.vz) === 0 && k.y <= PAROK.kolok.halfThickness;
@@ -196,7 +201,11 @@ export class ThrowSim {
   }
 
   private push(card: Card, strength: number, heading: number) {
+    // A card that is only nudged stays in the stack at its height, instead of
+    // sinking through the ones under it; the rest fall to the ground.
+    const floor = strength < 0.35 ? card.y : PAROK.card.thickness / 2;
     this.moving.set(card.id, {
+      floor,
       vx: Math.sin(heading) * strength,
       vz: Math.cos(heading) * strength,
       vy: strength > 1.3 ? this.random() * strength * 0.25 : 0,
@@ -205,8 +214,7 @@ export class ThrowSim {
     if (strength > 2.2 && this.random() < 0.4) card.faceUp = !card.faceUp;
   }
 
-  private moveCards() {
-    const floor = PAROK.card.thickness / 2;
+  private moveCards(events: StepEvents) {
     for (const card of this.cards) {
       const m = this.moving.get(card.id);
       if (!m) continue;
@@ -215,9 +223,13 @@ export class ThrowSim {
       card.z += m.vz * STEP;
       card.y += m.vy * STEP;
       card.angle += m.spin * STEP;
-      const grounded = card.y <= floor;
+      const grounded = card.y <= m.floor;
       if (grounded) {
-        card.y = floor;
+        if (m.vy < -0.5) {
+          events.landed++;
+          if (events.landed === 1) events.dust.push({ x: card.x, z: card.z, big: false });
+        }
+        card.y = m.floor;
         m.vy = 0;
       }
       const speed = Math.hypot(m.vx, m.vz);

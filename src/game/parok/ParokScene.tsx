@@ -1,24 +1,24 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { DEFAULT_LOOK } from "@/config/character";
-import { PAROK, type KolokColor } from "@/config/parok";
+import { KOLOK_COLORS, PAROK, type KolokColor } from "@/config/parok";
 import { Kid, type Motion } from "@/game/characters/Kid";
 import { radialTexture } from "@/game/environment/textures";
-import { playClack, playFlick, playScore } from "@/lib/audio";
+import { playCardFall, playCardHit, playRelease, playScore, setScrape } from "@/lib/audio";
 import { botThrow } from "@/shared/parok/bot";
 import type { Card } from "@/shared/parok/cards";
 import type { Throw } from "@/shared/parok/physics";
-import { parokWinners, thrower } from "@/shared/parok/match";
+import { parokWinners, thrower, throwSide } from "@/shared/parok/match";
 import { STEP, ThrowSim } from "@/shared/parok/physics";
 import { parokAim, useParok } from "@/store/parok";
 import { cardAtlas, cardGeometry } from "./cardArt";
 import { kolokGeometry } from "./kolok";
 import { ARM, BODY_TURN, GRIP_REACH, KID_SCALE, LEAN, nameTexture, STANCE } from "./thrower";
 
-const PUFFS = 28;
+const PUFFS = 48;
 const CLAIM_SECONDS = 0.9;
 /** From the top of the wind-up to letting go. */
 const SWING_SECONDS = 0.16;
@@ -27,6 +27,8 @@ const BOT_LOOK_SECONDS = 1;
 const BOT_PULL_SECONDS = 0.7;
 /** Tall piles are drawn flatter, so a big stake does not become a tower. */
 const PILE_HEIGHT = 0.18;
+const UP = new THREE.Vector3(0, 1, 0);
+const KOLOKS = Object.keys(KOLOK_COLORS) as KolokColor[];
 
 /** A name floating over a child's head. */
 function NameTag({ name, active }: { name: string; active: boolean }) {
@@ -44,6 +46,8 @@ interface Puff {
   z: number;
   age: number;
   size: number;
+  /** Opacity at birth. */
+  strength: number;
 }
 
 /** The marked square, scratched into the dirt. */
@@ -75,16 +79,15 @@ export default function ParokScene() {
     () => ({
       cards: Array.from({ length: 6 }, (_, i) => cardGeometry(i)),
       atlas: cardAtlas(),
-      kolok: { merah: kolokGeometry("merah"), hijau: kolokGeometry("hijau") } satisfies Record<KolokColor, THREE.BufferGeometry>,
-      dust: radialTexture("rgba(225,195,150,0.75)", "rgba(225,195,150,0)", 0.1),
+      kolok: Object.fromEntries(KOLOKS.map((id) => [id, kolokGeometry(id)])) as Record<KolokColor, THREE.BufferGeometry>,
+      dust: radialTexture("rgba(244,222,186,0.9)", "rgba(244,222,186,0)", 0.15),
     }),
     [],
   );
   useEffect(
     () => () => {
       assets.cards.forEach((g) => g.dispose());
-      assets.kolok.merah.dispose();
-      assets.kolok.hijau.dispose();
+      Object.values(assets.kolok).forEach((g) => g.dispose());
       assets.atlas.dispose();
       assets.dust.dispose();
     },
@@ -98,7 +101,7 @@ export default function ParokScene() {
   const botWait = useRef(0);
   const cardMeshes = useRef(new Map<number, THREE.Mesh>());
   const koloks = useRef(new Map<number, THREE.Mesh>());
-  const puffs = useRef<Puff[]>(Array.from({ length: PUFFS }, () => ({ x: 0, z: 0, age: 9, size: 0 })));
+  const puffs = useRef<Puff[]>(Array.from({ length: PUFFS }, () => ({ x: 0, z: 0, age: 9, size: 0, strength: 0 })));
   const puffMeshes = useRef<(THREE.Sprite | null)[]>([]);
   const nextPuff = useRef(0);
   const arrow = useRef<THREE.Group>(null);
@@ -115,38 +118,48 @@ export default function ParokScene() {
   const motion2 = useRef<Motion>("idle");
   const motion3 = useRef<Motion>("idle");
   const motion4 = useRef<Motion>("idle");
-  /** Cards just won, lifting off towards their new owner. */
-  const [flying, setFlying] = useState<{ cards: Card[]; side: number } | null>(null);
-  const flyingGroup = useRef<THREE.Group>(null);
-  const flyTime = useRef(0);
+  /** Cards just won, lifting off towards their new owner from where they lay. */
+  const flight = useRef<{ cards: Card[]; t: number; x: number; z: number; from: Map<number, THREE.Vector3> } | null>(null);
+  const won = useParok((s) => s.won);
+  const trail = useRef(0);
+  const fallQuiet = useRef(0);
+  const eye = useRef(new THREE.Vector3(0, 4.4, 10.5));
+  const spotOn = useRef(new THREE.Vector3());
+  /** The camera's swing round the box as the throwing side changes. */
+  const around = useRef(0);
 
   useEffect(
     () => () => {
       sim.current = null;
       windup.current = null;
+      setScrape(-1);
     },
     [],
   );
 
   const current = match && !match.over ? thrower(match) : -1;
+  const side = match ? throwSide(match) : 1;
+  const turned = side === 1 ? 0 : Math.PI;
   const lookOf = (i: number) => seats[i]?.look ?? DEFAULT_LOOK;
   const colorOf = (i: number): KolokColor => seats[i]?.kolok ?? "merah";
   /** Where those waiting stand, to the sides. */
   const spot = (i: number): [number, number, number] => {
-    const side = i % 2 ? 1 : -1;
+    const wing = i % 2 ? 1 : -1;
     const row = Math.floor(i / 2);
-    return [side * (1.75 + row * 1.15), 0, PAROK.throwDistance - 1.7 - row];
+    return [side * wing * (1.75 + row * 1.15), 0, side * (PAROK.throwDistance - 1.7 - row)];
   };
 
-  const addPuff = (x: number, z: number, big: boolean) => {
+  const addPuff = (x: number, z: number, size: number, strength: number) => {
     const p = puffs.current[nextPuff.current++ % PUFFS];
-    Object.assign(p, { x: x + (Math.random() - 0.5) * 0.15, z: z + (Math.random() - 0.5) * 0.15, age: 0, size: big ? 0.6 : 0.3 });
+    Object.assign(p, { x: x + (Math.random() - 0.5) * 0.12, z: z + (Math.random() - 0.5) * 0.12, age: 0, size, strength });
   };
 
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const { match, phase, paused, tutorialSeen } = useParok.getState();
-    const frozen = paused || !tutorialSeen;
+    const { watching } = useParok.getState();
+    // Waits while the player, just knocked out, decides whether to watch.
+    const frozen = paused || !tutorialSeen || Boolean(match?.players[0].out && !watching);
 
     if (!match || match.over) {
       // Ended or left while something was still moving.
@@ -160,7 +173,7 @@ export default function ParokScene() {
         botWait.current += delta;
         const plan = windup.current;
         if (!plan) {
-          if (botWait.current > BOT_LOOK_SECONDS) windup.current = { shot: botThrow(match.ground, Math.random), t: 0, from: ARM.ready, pulling: true };
+          if (botWait.current > BOT_LOOK_SECONDS) windup.current = { shot: botThrow(match.ground, Math.random, throwSide(match)), t: 0, from: ARM.ready, pulling: true };
         } else {
           plan.t += delta;
           if (plan.t >= BOT_PULL_SECONDS) {
@@ -181,34 +194,52 @@ export default function ParokScene() {
       move.t += delta;
       if (move.t >= SWING_SECONDS && match) {
         botWait.current = 0;
-        sim.current = new ThrowSim(match.ground, move.shot, Math.floor(Math.random() * 1e9));
+        sim.current = new ThrowSim(match.ground, move.shot, Math.floor(Math.random() * 1e9), throwSide(match));
         accumulator.current = 0;
-        playFlick(move.shot.power);
+        playRelease(move.shot.power);
       }
     }
 
     const running = sim.current;
+    fallQuiet.current -= delta;
     if (running && !frozen) {
       accumulator.current += delta;
       while (accumulator.current >= STEP && !running.done) {
         accumulator.current -= STEP;
         const events = running.step();
-        for (const puff of events.dust) addPuff(puff.x, puff.z, puff.big);
-        if (events.hit > 0) playClack(events.hit);
+        for (const puff of events.dust) addPuff(puff.x, puff.z, puff.big ? 0.6 : 0.3, puff.big ? 0.95 : 0.6);
+        if (events.hit > 0) playCardHit(events.hit);
+        if (events.landed && fallQuiet.current <= 0) {
+          fallQuiet.current = 0.12;
+          playCardFall();
+        }
+      }
+      // Sliding on the dirt: a scraping sound and a thin trail.
+      const k = running.kolok;
+      const speed = Math.hypot(k.vx, k.vz);
+      const sliding = k.y <= PAROK.kolok.halfThickness + 0.002 && speed > 0.5;
+      setScrape(sliding ? speed / 7 : 0);
+      trail.current -= delta;
+      if (sliding && trail.current <= 0) {
+        trail.current = 0.055;
+        addPuff(k.x, k.z, 0.27, 0.75);
       }
       if (running.done && match) {
-        const before = thrower(match);
         sim.current = null;
         windup.current = null;
+        setScrape(-1);
         useParok.getState().settle({ cards: running.cards, kolok: running.kolok });
-        const kept = new Set(useParok.getState().match!.ground.map((c) => c.id));
-        const won = running.cards.filter((c) => !kept.has(c.id));
-        if (won.length) {
-          flyTime.current = 0;
-          setFlying({ cards: won, side: before === 0 ? 0 : before % 2 ? 1 : -1 });
+        const claimed = useParok.getState().won;
+        if (claimed.length) {
+          const before = thrower(match);
+          const away = before === 0 ? 0 : before % 2 ? 1 : -1;
+          const from = throwSide(match);
+          flight.current = { cards: claimed, t: 0, x: from * away * 1.6, z: from * 2.4, from: new Map() };
           playScore();
         }
       }
+    } else {
+      setScrape(-1);
     }
 
     // Cards: from the throw while it runs, otherwise where they came to rest.
@@ -217,8 +248,38 @@ export default function ParokScene() {
     for (const card of cards) {
       const mesh = cardMeshes.current.get(card.id);
       if (!mesh) continue;
-      mesh.position.set(card.x, card.y * flat + 0.018, card.z);
-      mesh.rotation.set(card.faceUp ? 0 : Math.PI, card.angle, 0, "YXZ");
+      // A hair of its own for each card, so two lying level never flicker.
+      const height = card.y * flat + 0.018 + (card.id % 16) * 0.0003;
+      const turn = card.faceUp ? 0 : Math.PI;
+      if (mesh.userData.placed) {
+        // Heights and flips ease in; where it lies on the ground is exact.
+        mesh.userData.y = THREE.MathUtils.damp(mesh.userData.y, height, 18, delta);
+        mesh.userData.turn = THREE.MathUtils.damp(mesh.userData.turn, turn, 14, delta);
+      } else {
+        Object.assign(mesh.userData, { placed: true, y: height, turn });
+      }
+      // Lifted while turning over, so its edge stays out of the ground.
+      mesh.position.set(card.x, mesh.userData.y + Math.abs(Math.sin(mesh.userData.turn)) * PAROK.card.halfH, card.z);
+      mesh.rotation.set(mesh.userData.turn, card.angle, 0, "YXZ");
+      mesh.scale.setScalar(1);
+    }
+
+    const flying = flight.current;
+    if (flying) {
+      if (!frozen) flying.t += delta / CLAIM_SECONDS;
+      const t = Math.min(1, flying.t);
+      for (const card of flying.cards) {
+        const mesh = cardMeshes.current.get(card.id);
+        if (!mesh) continue;
+        let start = flying.from.get(card.id);
+        if (!start) flying.from.set(card.id, (start = mesh.position.clone()));
+        mesh.position.set(start.x + flying.x * t * t, start.y + t * 0.9, start.z + flying.z * t * t);
+        mesh.scale.setScalar(1 - t * 0.35);
+      }
+      if (t >= 1) {
+        flight.current = null;
+        useParok.getState().clearWon();
+      }
     }
 
     // Each player's kolok lies where it stopped; the moving one follows the throw.
@@ -268,23 +329,14 @@ export default function ParokScene() {
       const sprite = puffMeshes.current[i];
       if (!sprite) return;
       p.age += delta;
-      const life = p.age / 0.6;
+      const life = p.age / 0.55;
       sprite.visible = life < 1;
       if (!sprite.visible) return;
-      const s = p.size * (0.4 + life);
-      sprite.position.set(p.x, 0.08 + life * 0.12, p.z);
-      sprite.scale.set(s, s * 0.6, 1);
-      sprite.material.opacity = 1 - life;
+      const size = p.size * (0.4 + life);
+      sprite.position.set(p.x, 0.07 + life * 0.1, p.z);
+      sprite.scale.set(size, size * 0.6, 1);
+      sprite.material.opacity = (1 - life) * p.strength;
     });
-
-    const fly = flyingGroup.current;
-    if (fly && flying) {
-      flyTime.current += delta;
-      const t = Math.min(1, flyTime.current / CLAIM_SECONDS);
-      fly.position.set(flying.side * t * t * 1.6, t * 0.9, t * t * 2.4);
-      fly.scale.setScalar(1 - t * 0.35);
-      if (t >= 1) setFlying(null);
-    }
 
     [motion0, motion1, motion2, motion3, motion4].forEach((motion, i) => {
       const winner = now?.over && parokWinners(now).includes(i);
@@ -292,8 +344,10 @@ export default function ParokScene() {
     });
 
     // Camera: behind the thrower while aiming, closer to the box while cards fly.
+    // Everything is measured in the thrower's own frame, then swung round.
     const portrait = state.size.width < state.size.height;
-    const near = sim.current && sim.current.kolok.z < 2.4;
+    const facing = now ? throwSide(now) : 1;
+    const near = sim.current && sim.current.kolok.z * facing < 2.4;
     if (near) {
       goal.current.set(0, portrait ? 5 : 3, portrait ? 5.4 : 3.6);
       lookGoal.current.set(0, 0, -0.1);
@@ -302,9 +356,11 @@ export default function ParokScene() {
       lookGoal.current.set(0, 0, portrait ? 3.2 : 3.45);
     }
     const k = 1 - Math.exp(-3 * delta);
-    state.camera.position.lerp(goal.current, k);
+    around.current = THREE.MathUtils.damp(around.current, facing === 1 ? 0 : Math.PI, 4, delta);
+    eye.current.lerp(goal.current, k);
     lookAt.current.lerp(lookGoal.current, k);
-    state.camera.lookAt(lookAt.current);
+    state.camera.position.copy(eye.current).applyAxisAngle(UP, around.current);
+    state.camera.lookAt(spotOn.current.copy(lookAt.current).applyAxisAngle(UP, around.current));
     const camera = state.camera as THREE.PerspectiveCamera;
     const fov = portrait ? 52 : 32;
     if (camera.fov !== fov) {
@@ -314,16 +370,19 @@ export default function ParokScene() {
   });
 
   const players = match?.players ?? [];
-  // The same cards, by id, that a running throw is moving.
-  const onGround = match?.ground ?? [];
+  // The same cards, by id, that a running throw is moving, plus those just claimed.
+  const ground = match?.ground ?? [];
+  const onGround = won.length ? [...ground, ...won.filter((w) => !ground.some((g) => g.id === w.id))] : ground;
   return (
     <group>
       <Box />
-      {/* The throwing line, four metres out. */}
-      <mesh position={[0, 0.02, PAROK.throwDistance + 0.22]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[1.8, 0.03]} />
-        <meshBasicMaterial color="#fff6df" />
-      </mesh>
+      {/* The throwing lines, one on each side. */}
+      {[1, -1].map((z) => (
+        <mesh key={z} position={[0, 0.02, z * (PAROK.throwDistance + 0.22)]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[1.8, 0.03]} />
+          <meshBasicMaterial color="#fff6df" />
+        </mesh>
+      ))}
 
       {onGround.map((card) => (
         <mesh
@@ -338,14 +397,6 @@ export default function ParokScene() {
           }}
         />
       ))}
-      {flying && (
-        <group ref={flyingGroup}>
-          {flying.cards.map((card) => (
-            <mesh key={card.id} geometry={assets.cards[card.design]} material={cardMaterial} position={[card.x, card.y + 0.02, card.z]} rotation={[0, card.angle, 0]} />
-          ))}
-        </group>
-      )}
-
       {players.map((player, i) => {
         const active = i === current;
         const motion = [motion0, motion1, motion2, motion3, motion4][i];
@@ -364,6 +415,7 @@ export default function ParokScene() {
               <meshStandardMaterial vertexColors flatShading roughness={0.55} />
             </mesh>
             {!player.out && active && (
+              <group rotation-y={turned}>
               <group ref={stance} position={[PAROK.release.x, 0, PAROK.throwDistance]} rotation-y={Math.PI - BODY_TURN}>
                 <group position={STANCE}>
                   <mesh rotation-x={-Math.PI / 2} position-y={0.04 - STANCE[1]}>
@@ -394,10 +446,11 @@ export default function ParokScene() {
                   <NameTag name={player.name} active />
                 </group>
               </group>
+              </group>
             )}
             {!player.out && !active && (
               <group position={spot(i)}>
-                <group rotation-y={Math.PI} scale={KID_SCALE}>
+                <group rotation-y={Math.PI + turned} scale={KID_SCALE}>
                   <Kid look={lookOf(i)} motion={motion} />
                 </group>
                 <NameTag name={player.name} active={false} />
@@ -407,6 +460,7 @@ export default function ParokScene() {
         );
       })}
 
+      <group rotation-y={turned}>
       <group ref={arrow} position={[PAROK.release.x, 0.03, PAROK.throwDistance - 0.3]} visible={false}>
         <mesh position-z={-0.5} rotation-x={-Math.PI / 2}>
           <planeGeometry args={[0.05, 1]} />
@@ -416,6 +470,7 @@ export default function ParokScene() {
           <circleGeometry args={[0.1, 3]} />
           <meshBasicMaterial color="#fff176" />
         </mesh>
+      </group>
       </group>
 
       {Array.from({ length: PUFFS }, (_, i) => (

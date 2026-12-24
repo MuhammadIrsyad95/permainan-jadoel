@@ -29,6 +29,8 @@ export interface ParokMatch {
   ante: number;
   order: number[];
   turn: number;
+  /** How many times everyone has had a turn: the throwing side swaps with it. */
+  cycle: number;
   nextId: number;
   over: boolean;
   /** What the last throw won, for the screen to announce. */
@@ -53,9 +55,8 @@ export function orderByDistance(players: readonly ParokPlayer[], previous: reado
 function startRound(match: ParokMatch, random: () => number): ParokMatch {
   const players = match.players.map((p) => ({ ...p, out: p.out || p.cards <= 0 }));
   const inGame = players.filter((p) => !p.out);
-  const humanOut = players.some((p) => !p.bot && p.out);
   const rounds = match.length === "short" && match.round >= PAROK.shortRounds;
-  if (inGame.length < 2 || humanOut || rounds) return { ...match, players, over: true };
+  if (inGame.length < 2 || rounds) return { ...match, players, over: true };
 
   const ground: Card[] = [];
   let nextId = match.nextId;
@@ -98,6 +99,7 @@ export function createParokMatch(names: readonly string[], length: ParokMatch["l
       ante: stake,
       order,
       turn: 0,
+      cycle: 0,
       nextId: 0,
       over: false,
       lastClaim: null,
@@ -107,6 +109,9 @@ export function createParokMatch(names: readonly string[], length: ParokMatch["l
 }
 
 export const thrower = (match: ParokMatch) => match.order[match.turn];
+
+/** The first round of turns is from side 1, the next from across, and so on. */
+export const throwSide = (match: ParokMatch): 1 | -1 => (match.cycle % 2 ? -1 : 1);
 
 /** Applies a throw once everything has come to rest. */
 export function finishThrow(
@@ -131,7 +136,7 @@ export function finishThrow(
   const order = match.order.filter((i) => !next.players[i].out);
   const waiting = match.order.slice(match.turn + 1).find((i) => !next.players[i].out);
   // Only when everyone has thrown is the order set again by where the koloks lie.
-  if (waiting === undefined) return { ...next, order: orderByDistance(next.players, order), turn: 0 };
+  if (waiting === undefined) return { ...next, order: orderByDistance(next.players, order), turn: 0, cycle: next.cycle + 1 };
   return { ...next, order, turn: order.indexOf(waiting) };
 }
 
