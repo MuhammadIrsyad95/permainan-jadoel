@@ -44,7 +44,7 @@ export function AccountBar() {
   const color = !online || status === "error" ? "#c62828" : status === "ready" ? "#2e9b4e" : "#f2a81b";
 
   return (
-    <div className="animate-rise flex w-full max-w-xs flex-col gap-1.5 short:absolute short:top-20 short:right-4 short:w-40">
+    <div className="animate-rise flex w-full max-w-xs flex-col gap-1.5">
       <p
         data-testid="account-status"
         role="status"
@@ -59,7 +59,7 @@ export function AccountBar() {
         )}
       </p>
       {status === "error" && <p className="rounded-xl bg-[#ffe0d6] px-3 py-1 text-xs font-bold text-[#a3290f]">{error}</p>}
-      <div className="flex gap-2 short:flex-col">
+      <div className="flex gap-2">
         <Button className="flex-1" onClick={() => go("profile")}>
           <User className="size-5" /> Profil
         </Button>

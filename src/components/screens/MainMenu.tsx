@@ -1,25 +1,34 @@
 "use client";
 
-import { Crown, Info, Maximize, Play, Settings, Shirt } from "lucide-react";
+/** The first page: the village as the main game, the others as small cards, the player's own things below. */
+import { Crown, Info, Lock, Maximize, Play, Settings, Shirt } from "lucide-react";
+import Image from "next/image";
 import { useRef } from "react";
 import { AccountBar } from "@/components/screens/AccountUi";
 import { Button, IconButton } from "@/components/ui/Button";
 import { menuView } from "@/game/controls/controlState";
 import { useFullscreen } from "@/hooks/useDevice";
-import { useGame } from "@/store/game";
+import { playClick, unlockAudio } from "@/lib/audio";
+import { useGame, type Screen } from "@/store/game";
 
-export function Logo() {
-  return (
-    <div className="animate-rise text-center select-none">
-      <p className="logo-small font-display">PERMAINAN</p>
-      <h1 className="logo-big font-display">JADOEL</h1>
-      <p className="mx-auto mt-2 w-fit rounded-full bg-[#5d3a22]/90 px-4 py-1 text-xs font-bold text-[#fff3d6] shadow-lg sm:text-sm">
-        Permainan Masa Kecil, Hidup Kembali.
-      </p>
-    </div>
-  );
+interface Card {
+  id: string;
+  title: string;
+  image: string;
+  screen: Screen;
 }
 
+const OTHERS: readonly Card[] = [
+  { id: "kelereng", title: "Kelereng", image: "/games/kelereng.jpg", screen: "modes" },
+  { id: "parok", title: "Parok-Parok", image: "/games/parok.jpg", screen: "parok" },
+];
+
+const SMALL = "launcher-card flex h-full w-full flex-col overflow-hidden rounded-2xl border text-left shadow-lg";
+const PICTURE = "relative block aspect-video w-full overflow-hidden";
+const NAME = "block px-2 py-1.5 font-display text-sm leading-tight sm:px-3 sm:text-base";
+const NAV = "!text-sm short:!py-1";
+
+/** The first page, laid out like a game launcher: the village fills it, the older games sit below. */
 export function MainMenu() {
   const go = useGame((s) => s.go);
   const fullscreen = useFullscreen();
@@ -27,11 +36,16 @@ export function MainMenu() {
   const release = () => {
     drag.current = null;
   };
+  const play = (screen: Screen) => {
+    unlockAudio();
+    playClick();
+    go(screen);
+  };
 
   return (
-    // Dragging sideways anywhere but on a button turns the village; up and down still scrolls.
+    // Dragging sideways anywhere but on a card or button turns the village; up and down still scrolls.
     <div
-      className="safe-area absolute inset-0 cursor-grab touch-pan-y overflow-y-auto bg-gradient-to-r from-black/35 via-black/5 to-transparent select-none active:cursor-grabbing"
+      className="safe-area absolute inset-0 cursor-grab touch-pan-y overflow-y-auto bg-gradient-to-b from-[#0f0b08]/85 via-[#17110c]/75 to-[#0f0b08]/90 text-white select-none active:cursor-grabbing"
       onPointerDown={(e) => {
         if (e.button !== 0 || (e.target as HTMLElement).closest("button, a, input")) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -46,35 +60,98 @@ export function MainMenu() {
       onPointerUp={release}
       onPointerCancel={release}
     >
-      <div className="flex min-h-full flex-col items-center justify-center gap-5 p-4 landscape:items-start landscape:pl-[6vw] short:gap-2">
-        <Logo />
-        <nav className="animate-rise flex w-full max-w-xs flex-col gap-2.5 short:max-w-md short:flex-row short:flex-wrap">
-          <Button variant="primary" className="py-4 text-2xl short:w-full short:py-2" onClick={() => go("select")}>
-            <Play className="size-7 fill-current" /> MAIN GAME
-          </Button>
-          <Button className="short:flex-1" onClick={() => go("hall")}>
-            <Crown className="size-5" /> Hall of Fame
-          </Button>
-          <Button className="short:flex-1" onClick={() => go("character")}>
-            <Shirt className="size-5" /> Karakter
-          </Button>
-          <Button className="short:flex-1" onClick={() => go("settings")}>
-            <Settings className="size-5" /> Pengaturan
-          </Button>
-          <Button className="short:flex-1" onClick={() => go("about")}>
-            <Info className="size-5" /> Tentang &amp; Credits
-          </Button>
-        </nav>
-        <AccountBar />
-        <button type="button" onClick={() => go("about")} className="rounded-full bg-black/35 px-3 py-1 text-xs font-bold text-white">
-          Dibuat oleh: Muhammad Irsyad
-        </button>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-3 sm:p-6 short:gap-3 short:p-2">
+        <header className="flex items-center justify-between gap-3">
+          <p className="font-display text-lg leading-none tracking-wide sm:text-2xl">
+            PERMAINAN <span className="text-[#ffb53d]">JADOEL</span>
+          </p>
+          {fullscreen.supported && (
+            <IconButton label="Layar penuh" onClick={fullscreen.toggle}>
+              <Maximize className="size-5" />
+            </IconButton>
+          )}
+        </header>
+
+        <section
+          aria-labelledby="hero-title"
+          className="animate-rise relative isolate flex min-h-[min(34rem,68dvh)] shrink-0 flex-col justify-end overflow-hidden rounded-3xl border border-white/15 shadow-2xl short:min-h-[calc(100dvh-4.5rem)]"
+        >
+          <Image src="/games/kampung-hero.jpg" alt="" fill loading="eager" fetchPriority="high" sizes="(min-width: 1152px) 1104px, 180vw" className="-z-20 object-cover" />
+          <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+          <span className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-black/70 via-black/20 to-transparent sm:block" />
+          <div className="flex max-w-2xl flex-col items-start gap-3 p-5 sm:p-10 short:gap-1.5 short:p-4">
+            <span className="rounded-full bg-[#f58a21] px-3 py-1 text-xs font-extrabold tracking-widest">GAME UTAMA</span>
+            <h1 id="hero-title" className="font-display text-4xl leading-[0.95] drop-shadow-[0_3px_12px_rgb(0_0_0/0.7)] sm:text-6xl lg:text-7xl short:text-3xl">
+              PETUALANGAN <span className="block text-[#ffc94d]">GUGUAK TINGGI</span>
+            </h1>
+            <p className="max-w-md text-sm font-semibold text-white/90 drop-shadow sm:text-base short:text-xs">
+              Jelajahi kampung Minangkabau dalam 3D, bantu warga, dan temukan lagi permainan masa kecil.
+            </p>
+            <button
+              type="button"
+              data-testid="game-kampung"
+              onClick={() => play("kampung")}
+              className="mt-1 flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-[#a84a0a] bg-gradient-to-b from-[#ffb53d] to-[#f2761b] px-10 py-3 font-display text-xl shadow-xl transition hover:brightness-110 active:translate-y-0.5 active:border-b-2 sm:w-auto sm:text-2xl short:py-1.5 short:text-lg"
+            >
+              <Play className="size-5 fill-current" /> MULAI BERMAIN
+            </button>
+          </div>
+        </section>
+
+        <section aria-labelledby="others-title" className="flex flex-col gap-2">
+          <h2 id="others-title" className="font-display text-sm tracking-widest text-white/70">
+            GAME LAINNYA
+          </h2>
+          <ul className="grid grid-cols-3 gap-2 sm:max-w-2xl sm:gap-3">
+            {OTHERS.map((card) => (
+              <li key={card.id}>
+                <button type="button" data-testid={`game-${card.id}`} onClick={() => play(card.screen)} className={`${SMALL} group border-white/15 bg-[#241a12]/90 hover:border-[#ffb53d]`}>
+                  <span className={PICTURE}>
+                    <Image
+                      src={card.image}
+                      alt=""
+                      fill
+                      loading="eager"
+                      sizes="(min-width: 640px) 220px, 33vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-110 motion-reduce:transform-none"
+                    />
+                  </span>
+                  <span className={NAME}>{card.title}</span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <div aria-disabled="true" className={`${SMALL} border-dashed border-white/30 bg-black/40 text-white/60`}>
+                <span className={`${PICTURE} grid place-items-center bg-white/5`}>
+                  <Lock className="size-6" />
+                </span>
+                <span className={NAME}>Segera Hadir</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <footer className="flex flex-col items-center gap-3 border-t border-white/10 pt-4 short:gap-2 short:pt-2">
+          <nav aria-label="Menu" className="flex flex-wrap justify-center gap-2 short:gap-1.5">
+            <Button className={NAV} onClick={() => go("hall")}>
+              <Crown className="size-4" /> Hall of Fame
+            </Button>
+            <Button className={NAV} onClick={() => go("character")}>
+              <Shirt className="size-4" /> Karakter
+            </Button>
+            <Button className={NAV} onClick={() => go("settings")}>
+              <Settings className="size-4" /> Pengaturan
+            </Button>
+            <Button className={NAV} onClick={() => go("about")}>
+              <Info className="size-4" /> Tentang &amp; Credits
+            </Button>
+          </nav>
+          <AccountBar />
+          <button type="button" onClick={() => go("about")} className="rounded-full px-3 py-1 text-xs font-bold text-white/70">
+            Dibuat oleh: Muhammad Irsyad
+          </button>
+        </footer>
       </div>
-      {fullscreen.supported && (
-        <IconButton label="Layar penuh" className="absolute top-4 right-4" onClick={fullscreen.toggle}>
-          <Maximize className="size-5" />
-        </IconButton>
-      )}
     </div>
   );
 }
