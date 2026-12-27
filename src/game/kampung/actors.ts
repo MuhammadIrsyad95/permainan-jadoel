@@ -26,14 +26,14 @@ export function join(actor: Actor) {
 }
 
 /** Lands a blow. Grown-ups and things are hit; children and the old only jump clear. */
-export function strike(move: Move, x: number, z: number, heading: number) {
+export function strike(move: Move, x: number, z: number, heading: number, further = 0, harder = 0) {
   const hit: Kind[] = [];
   for (const actor of actors) {
     const [ax, az] = actor.at();
-    if (!reaches(move, [x, z], heading, [ax, az], actor.radius)) continue;
+    if (!reaches(move, [x, z], heading, [ax, az], actor.radius + further)) continue;
     const d = Math.hypot(ax - x, az - z) || 1;
     const spared = actor.kind === "anak" || actor.kind === "lansia";
-    actor.react((ax - x) / d, (az - z) / d, spared ? 0 : MOVES[move].power);
+    actor.react((ax - x) / d, (az - z) / d, spared ? 0 : MOVES[move].power + harder);
     hit.push(actor.kind);
   }
   return hit;

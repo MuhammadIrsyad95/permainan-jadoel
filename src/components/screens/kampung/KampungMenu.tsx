@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { SettingsForm } from "@/components/screens/SettingsForm";
 import { Button } from "@/components/ui/Button";
+import { InyiakMark } from "@/components/ui/InyiakLogo";
 import { playClick } from "@/lib/audio";
 import { MAIN, MISSION_IDS, MISSIONS, NPCS, offers, SECRETS, SNACKS, stepOf, WARES, type Action, type NpcId } from "@/shared/kampung/missions";
 import { useGame } from "@/store/game";
@@ -57,6 +58,9 @@ export function KampungMenu() {
   return (
     <div data-testid="kampung-menu" className="pointer-events-auto absolute inset-0 flex items-center justify-center bg-black/45 p-3">
       <div className="flex max-h-full w-full max-w-md flex-col gap-2 rounded-3xl border-4 border-[#c79550] bg-cream p-3 shadow-2xl">
+        <p className="font-display flex items-center justify-center gap-2 text-sm tracking-[0.2em] text-[#b8560e]">
+          <InyiakMark className="size-7" /> INYIAK HARIMAU
+        </p>
         <p className="font-display text-center text-xl text-wood">{tab === "menu" ? "Jeda" : tab === "misi" ? "Misi" : tab === "tas" ? "Tas" : tab === "karakter" ? "Karakter" : "Pengaturan"}</p>
         <div className="scroll-area min-h-0 overflow-y-auto">
           {tab === "menu" && (

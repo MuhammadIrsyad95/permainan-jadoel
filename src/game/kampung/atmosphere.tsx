@@ -153,13 +153,17 @@ export const SUN_WAY = [-30, 26, 18] as const;
 /** Seconds, for the wind; the sky keeps it running. */
 const WIND = { value: 0 };
 
+/** Someone rushing past or striking the ground: where (x, z), how hard, and how far it is felt. */
+export const PASSER = { value: new THREE.Vector4(0, 0, 0, 5) };
+
 /** Leaves and grass lean and flutter in the wind. */
 export function sway(material: THREE.Material, on: boolean) {
   material.onBeforeCompile = (shader) => {
     if (!on) return;
     shader.uniforms.windTime = WIND;
+    shader.uniforms.passer = PASSER;
     shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal *= faceDirection;\n#endif");
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float windTime;").replace(
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float windTime; uniform vec4 passer;").replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -168,10 +172,20 @@ export function sway(material: THREE.Material, on: boolean) {
         float gust = sin(windTime * 1.3 + phase) + 0.4 * sin(windTime * 3.7 + phase * 2.0 + position.x * 3.0);
         transformed.x += gust * 0.028 * min(lift, 6.0);
         transformed.z += cos(windTime * 1.1 + phase) * 0.016 * min(lift, 6.0);
+        // Pushed aside by whoever goes by, turned into the plant's own frame.
+        vec2 away = instanceMatrix[3].xz - passer.xy;
+        float shove = passer.z * max(0.0, 1.0 - length(away) / passer.w);
+        if (shove > 0.0) {
+          vec3 out3 = vec3(away.x, 0.0, away.y) / max(length(away), 0.3);
+          vec3 ax = instanceMatrix[0].xyz, az = instanceMatrix[2].xyz;
+          float by = shove * min(lift, 2.5) * 0.4;
+          transformed.x += dot(out3, ax) / max(dot(ax, ax), 0.01) * by;
+          transformed.z += dot(out3, az) / max(dot(az, az), 0.01) * by;
+        }
       #endif`,
     );
   };
-  material.customProgramCacheKey = () => `kampung-sway-${on}`;
+  material.customProgramCacheKey = () => `kampung-sway-passer-${on}`;
   material.needsUpdate = true;
 }
 

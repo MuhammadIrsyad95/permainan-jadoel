@@ -2,8 +2,8 @@
  * Slapstick scrapping: two buttons, short combos, and a village that minds.
  * Pure rules, so they can be tested without a scene.
  */
-export type Button = "pukul" | "tendang";
-export type Move = "pukul" | "pukul2" | "tendang" | "putar";
+export type Button = "pukul" | "tendang" | "cakar";
+export type Move = "pukul" | "pukul2" | "tendang" | "putar" | "cakar" | "cakar2" | "terkam" | "udara" | "gempur";
 
 /** Seconds, metres and radians either side of straight ahead. */
 export const MOVES: Record<Move, { time: number; hitAt: number; reach: number; arc: number; power: number }> = {
@@ -11,6 +11,12 @@ export const MOVES: Record<Move, { time: number; hitAt: number; reach: number; a
   pukul2: { time: 0.32, hitAt: 0.13, reach: 1.2, arc: 0.9, power: 1 },
   tendang: { time: 0.48, hitAt: 0.22, reach: 1.45, arc: 0.75, power: 2 },
   putar: { time: 0.66, hitAt: 0.34, reach: 1.6, arc: Math.PI, power: 3 },
+  cakar: { time: 0.24, hitAt: 0.09, reach: 1.35, arc: 1.2, power: 2 },
+  cakar2: { time: 0.24, hitAt: 0.09, reach: 1.35, arc: 1.2, power: 2 },
+  terkam: { time: 0.55, hitAt: 0.24, reach: 1.9, arc: 1.2, power: 3 },
+  /** Struck from the air, and the blow to the ground itself. */
+  udara: { time: 0.45, hitAt: 0.1, reach: 2, arc: Math.PI, power: 2 },
+  gempur: { time: 0.5, hitAt: 0.01, reach: 4.5, arc: Math.PI, power: 3 },
 };
 
 /** How long after a blow the next press still counts towards a combination. */
@@ -33,14 +39,17 @@ export const CALM: Fighter = { move: null, t: 0, queued: null, chain: [], chainL
 
 /** Punch, punch, kick ends in a spinning kick; a second punch comes from the other hand. */
 function nextMove(chain: Move[], button: Button): Move {
+  // Two swipes of the claws, then a pounce.
+  if (button === "cakar") return chain.at(-1) === "cakar2" ? "terkam" : chain.at(-1) === "cakar" ? "cakar2" : "cakar";
   if (button === "tendang") return chain.length >= 2 && chain.at(-1) !== "tendang" && chain.at(-2) !== "tendang" ? "putar" : "tendang";
   return chain.at(-1) === "pukul" ? "pukul2" : "pukul";
 }
 
 function start(f: Fighter, button: Button): Fighter {
   const move = nextMove(f.chain, button);
-  const chain = move === "putar" ? [] : [...f.chain, move].slice(-3);
-  return { ...f, move, t: 0, queued: null, chain, chainLeft: CHAIN, cooldown: move === "putar" ? 0.5 : 0 };
+  const finisher = move === "putar" || move === "terkam";
+  const chain = finisher ? [] : [...f.chain, move].slice(-3);
+  return { ...f, move, t: 0, queued: null, chain, chainLeft: CHAIN, cooldown: finisher ? 0.5 : 0 };
 }
 
 export function press(f: Fighter, button: Button): Fighter {

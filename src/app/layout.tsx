@@ -8,7 +8,7 @@ const body = Nunito({ subsets: ["latin"], variable: "--font-nunito" });
 
 export const metadata: Metadata = {
   title: "Permainan Jadoel — Permainan Masa Kecil, Hidup Kembali",
-  description: "Permainan tradisional Indonesia dalam 3D, langsung di browser. Mulai dengan Kelereng.",
+  description: "INYIAK HARIMAU, aksi open-world 3D di Guguak Tinggi, Sumatera Barat, serta Kelereng dan Parok-Parok. Langsung di browser.",
   appleWebApp: { capable: true, title: "Jadoel", statusBarStyle: "black-translucent" },
 };
 

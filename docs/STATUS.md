@@ -16,7 +16,7 @@ Perubahan yang belum di-commit (termasuk pembaruan dokumentasi ini saat ditulis)
 Push ke `main` mungkin memicu deploy otomatis bila repo tersambung ke Vercel (belum dipastikan). Deploy manual belum
 pernah dilakukan.
 
-**Arah baru:** Petualangan Guguak Tinggi adalah game utama (MVP open world sudah di-push `378dccb`; peningkatan mini GTA dan penyempurnaan visual di-commit lokal, belum di-push); lihat [PETUALANGAN.md](PETUALANGAN.md).
+**Arah baru:** INYIAK HARIMAU (Petualangan Guguak Tinggi) adalah game utama (MVP open world sudah di-push `378dccb`; peningkatan mini GTA dan penyempurnaan visual di-commit lokal, belum di-push); lihat [PETUALANGAN.md](PETUALANGAN.md).
 
 ## Fakta implementasi
 
@@ -28,9 +28,20 @@ Fokus: **Kelereng** game utama, **Parok-Parok** game kedua.
 
 - Masuk kampung: layar loading bertahap menutupi dunia sampai lengkap (`store/villageLoad.ts`, `VillageLoading.tsx`); semua shader dikompilasi di baliknya; susunan kampung disimpan selama halaman terbuka. Kode kampung tetap baru diunduh setelah permainannya dipilih.
 
+### Kekuatan harimau (kampung) — belum divalidasi
+
+- Spasi ketuk/tahan: lompat/super jump. Shift di udara: glide; di darat: sprint lalu super sprint; ke dinding: wall run. X: air dash. J/K/L: pukul/tendang/cakar. G: ground smash. T: tenaga harimau.
+- Belum diuji di browser; test, lint, dan build sengaja ditunda sampai tahap validasi akhir.
+
+### Nama dan HUD
+
+- Game utama bernama **INYIAK HARIMAU** (dulu Petualangan Guguak Tinggi). Platform tetap PERMAINAN JADOEL; id internal `kampung` dan kunci simpanan tidak berubah.
+- Logo dan cover masih placeholder (`components/ui/InyiakLogo.tsx` dan render `kampung-hero.jpg`). Dibutuhkan: cover 2560×1440 dan 1200×1800 berisi karakter, logo transparan, ikon 512×512.
+- HP: joystick kiri bawah; tombol bulat kanan bawah (Cakar/tahan: ground smash, Lompat, Lari/Glide, Dash, Harimau, Pukul/tahan: tendang).
+
 ### Menu dan navigasi
 
-- Menu utama (gaya launcher): hero besar PETUALANGAN GUGUAK TINGGI dengan tombol MULAI BERMAIN, lalu GAME LAINNYA (Kelereng, Parok-Parok, Segera Hadir) sebagai kartu kecil, lalu Hall of Fame, Karakter, Pengaturan, Tentang & Credits, bar akun, "Dibuat oleh: Muhammad Irsyad".
+- Menu utama (gaya launcher): hero besar INYIAK HARIMAU dengan tombol MULAI BERMAIN, lalu GAME LAINNYA (Kelereng, Parok-Parok, Segera Hadir) sebagai kartu kecil, lalu Hall of Fame, Karakter, Pengaturan, Tentang & Credits, bar akun, "Dibuat oleh: Muhammad Irsyad".
 - Di menu utama, kampung 3D bisa diputar dengan drag atau swipe mendatar.
 - Tombol kembali dari game ("Pilih Permainan") membuka halaman yang sama.
 - Saklar di `src/config/features.ts`: `otherGames: false` (Petak Umpet dan lainnya) dan `onlineVs: false` (room online).

@@ -3,6 +3,7 @@ import { CLIFF, LANDMARKS, ROADS, type Rect } from "../../config/guguak";
 import { mulberry32 } from "../rng";
 import { CANOPIES, FENCES, FIELD, HOUSES, LAPAU, MINARET, MOSQUE, PLAZA, SCHOOL, SPOTS } from "./places";
 import { deckY, ground, KELOK, nearestOn, type Point } from "./terrain";
+import { topAt } from "./tops";
 
 export type { Point };
 
@@ -87,14 +88,60 @@ export const underCanopy = (x: number, z: number) =>
     return Math.abs(lx) < rect[2] / 2 && Math.abs(lz) < rect[3] / 2;
   });
 
-/** Pushes a round body out of the walls and keeps it in the village. */
-export function resolve(x: number, z: number, radius: number): Point {
+/** How far below a roof the feet may be and still step up onto it. */
+const STEP = 0.35;
+
+/** What is under the feet: the land or the bridge, or a roof no higher than `feet`. */
+export function surfaceAt(x: number, z: number, feet: number): number {
+  let y = ground(x, z).y;
+  for (const rect of grid.get(chunkKey(x, z)) ?? []) {
+    const [lx, lz] = local(rect, x, z);
+    if (Math.abs(lx) >= rect[2] / 2 || Math.abs(lz) >= rect[3] / 2) continue;
+    const top = topAt(rect, x, z);
+    if (feet >= top - STEP && top > y) y = top;
+  }
+  return y;
+}
+
+export interface Wall {
+  /** The way out of the wall, unit length. */
+  nx: number;
+  nz: number;
+  top: number;
+  rect: Rect;
+}
+
+/** The nearest wall within `reach` of the body that still stands `over` metres above the feet. */
+export function findWall(x: number, z: number, feet: number, reach: number, over: number): Wall | null {
+  let found: Wall | null = null;
+  let best = reach;
+  for (const rect of grid.get(chunkKey(x, z)) ?? []) {
+    const [lx, lz] = local(rect, x, z);
+    const gx = Math.abs(lx) - rect[2] / 2;
+    const gz = Math.abs(lz) - rect[3] / 2;
+    const gap = Math.max(gx, gz);
+    // Beside a face, not out past its corner.
+    if (gap < 0 || gap > best || Math.min(gx, gz) > 0) continue;
+    const top = topAt(rect, x, z);
+    if (top - feet < over) continue;
+    const [ax, az] = gx > gz ? [Math.sign(lx), 0] : [0, Math.sign(lz)];
+    const c = Math.cos(rect[4]);
+    const s = Math.sin(rect[4]);
+    found = { nx: ax * c + az * s, nz: -ax * s + az * c, top, rect };
+    best = gap;
+  }
+  return found;
+}
+
+/** Pushes a round body out of the walls and keeps it in the village. Walls lower than `feet` are passed over. */
+export function resolve(x: number, z: number, radius: number, feet = -Infinity): Point {
   for (let pass = 0; pass < 3; pass++) {
     for (const rect of grid.get(chunkKey(x, z)) ?? []) {
       const [lx, lz] = local(rect, x, z);
       const ox = rect[2] / 2 + radius - Math.abs(lx);
       const oz = rect[3] / 2 + radius - Math.abs(lz);
       if (ox <= 0 || oz <= 0) continue;
+      if (feet > -Infinity && feet >= topAt(rect, x, z) - STEP) continue;
       // Out by the shorter way.
       const [px, pz] = ox < oz ? [ox * (lx < 0 ? -1 : 1), 0] : [0, oz * (lz < 0 ? -1 : 1)];
       const c = Math.cos(rect[4]);
@@ -228,10 +275,12 @@ export const walkable = (x: number, z: number) => {
 };
 
 /** One move on foot or by bicycle: stopped by walls, slides along cliffs. */
-export function move(from: Point, to: Point, radius: number): Point {
-  const next = resolve(to[0], to[1], radius);
+export function move(from: Point, to: Point, radius: number, feet?: number): Point {
+  const next = resolve(to[0], to[1], radius, feet);
+  // Someone on foot who came down on a steep place may walk off it.
+  const stuck = feet !== undefined && !walkable(from[0], from[1]);
   for (const [x, z] of [next, [next[0], from[1]], [from[0], next[1]]] as const) {
-    if (walkable(x, z)) return [x, z];
+    if (walkable(x, z) || stuck || (feet !== undefined && surfaceAt(x, z, feet) > ground(x, z).y + 0.5)) return [x, z];
   }
   return from;
 }

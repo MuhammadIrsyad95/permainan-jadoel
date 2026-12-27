@@ -6,6 +6,7 @@ import { OBSERVED } from "@/shared/kampung/observed";
 import { chance, FENCES, FIELD, HOMES, onRect, PLAZA } from "@/shared/kampung/places";
 import { deckY, groundY, KELOK } from "@/shared/kampung/terrain";
 import { BAMBOO, CHUNK, chunkKey, insideSolid, roadDistance, SAWAH, TREES, walkable } from "@/shared/kampung/world";
+import { homeShape } from "@/shared/kampung/tops";
 import { pack, type Piece } from "./pool";
 
 export const KINDS = ["wall", "plank", "roof", "roofOld", "gable", "door", "window", "shutter", "gutter", "pipe", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "rice", "grass", "bush", "pole", "cable", "pot", "drum", "signboard", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "house", "crownA", "crownB", "thicket"] as const;
@@ -69,13 +70,9 @@ export function layout() {
     const [bx, bz] = BUILDINGS[building];
     const look = (salt: number) => chance(bx, bz, salt);
     const choose = <T>(list: readonly T[], salt: number) => list[Math.floor(look(salt) * list.length)];
-    const boards = form === "stilt" || (form !== "two" && look(11) < 0.34);
+    const { boards, lifted, raised, height, rise } = homeShape(home);
     const wall = boards ? choose(PLANKS, 12) : choose(WALLS, 12);
     const roof = choose(ROOFS, 13);
-    // Old board houses stand up on a masonry base, with steps to the door.
-    const lifted = boards && form !== "stilt" && !porch;
-    const raised = form === "stilt" ? 1 : lifted ? 0.7 : 0;
-    const height = (form === "two" ? 5.4 + look(14) * 0.5 : form === "stilt" ? 2.6 + look(14) * 0.3 : 2.85 + look(14) * 0.6) - (main ? 0 : 0.3);
     const base = groundY(x, z);
     const chunk = of(x, z);
     // Modelled from observation elsewhere: only its sheet roof is laid here.
@@ -99,8 +96,6 @@ export function layout() {
     const [cx, cz] = onRect(rect, (right - left) / 2, (front - back) / 2);
     const along = rw >= rd;
     const top = base + raised + height;
-    // Old roofs are steep; new ones lie flatter.
-    const rise = Math.min(2.6, 0.55 + Math.min(rw, rd) * (boards ? 0.24 + look(15) * 0.08 : 0.13 + look(15) * 0.09));
     const covering = piece(cx, top + 0.04, cz, along ? turn : turn + Math.PI / 2, along ? rw : rd, rise, along ? rd : rw, roof);
     (form === "gable" || form === "stilt" ? chunk.gable : look(16) < 0.4 ? chunk.roofOld : chunk.roof).push(covering);
 

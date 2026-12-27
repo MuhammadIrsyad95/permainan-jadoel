@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Armchair, Bike, ChevronsUp, Coins, Footprints, Map as MapIcon, MessageCircle, Pause } from "lucide-react";
+import { ArrowUp, Armchair, Bike, Coins, Map as MapIcon, MessageCircle, Pause } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, IconButton } from "@/components/ui/Button";
 import { useIsTouch } from "@/hooks/useDevice";
@@ -13,6 +13,7 @@ import { MOTORED } from "@/shared/kampung/vehicles";
 import { useGame } from "@/store/game";
 import { kampungView as view, useKampung } from "@/store/kampung";
 import { Joystick } from "./Joystick";
+import { TouchControls, TouchPill } from "./kampung/TouchControls";
 import { BigMap } from "./kampung/BigMap";
 import { KampungMenu } from "./kampung/KampungMenu";
 import { line, MapArt } from "./kampung/MapArt";
@@ -20,7 +21,7 @@ import { line, MapArt } from "./kampung/MapArt";
 /** Metres across the little map. */
 const SPAN = 200;
 
-const snapshot = () => ({ x: view.x, z: view.z, yaw: view.yaw, dog: view.dog, bike: view.bike, riding: view.riding, sitting: view.sitting, vehicle: view.vehicle, stamina: view.stamina, parked: view.parked, holding: view.holding, canPick: view.canPickShown });
+const snapshot = () => ({ x: view.x, z: view.z, yaw: view.yaw, dog: view.dog, bike: view.bike, riding: view.riding, sitting: view.sitting, vehicle: view.vehicle, stamina: view.stamina, parked: view.parked, holding: view.holding, canPick: view.canPickShown, charge: view.charge, lift: view.lift, gliding: view.gliding, tiger: view.tiger, energy: view.energy });
 type Me = ReturnType<typeof snapshot>;
 
 /** A north-up map of the streets around the player; tap it for the whole village. */
@@ -101,7 +102,6 @@ export function KampungScreen() {
   const waypoint = useKampung((s) => s.waypoint);
   const path = useKampung((s) => s.path);
   const [me, setMe] = useState(snapshot);
-  const [running, setRunning] = useState(false);
   const goal = objective(progress);
   const trouble = useKampung((s) => s.trouble.level);
 
@@ -169,6 +169,14 @@ export function KampungScreen() {
                 <div className="h-full bg-[#7cd35a]" style={{ width: `${me.stamina * 100}%` }} />
               </div>
             )}
+            {(me.tiger || me.energy < 0.99) && (
+              <div data-testid="kampung-tiger" className="flex items-center gap-1.5">
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${me.tiger ? "bg-[#f58a21] text-white" : "bg-black/45 text-[#ffc94d]"}`}>HARIMAU</span>
+                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-black/45">
+                  <div className="h-full bg-gradient-to-r from-[#f2761b] to-[#ffd54f]" style={{ width: `${me.energy * 100}%` }} />
+                </div>
+              </div>
+            )}
             <p data-testid="kampung-goal" className="flex max-w-[55vw] items-center gap-2 rounded-2xl bg-black/45 px-3 py-1 text-xs font-bold text-white sm:max-w-sm">
               {target && <ArrowUp className={`size-5 shrink-0 ${lead ? "text-[#4fc3f7]" : "text-[#ffd54f]"}`} style={{ transform: `rotate(${bearing}deg)` }} />}
               <span>
@@ -189,6 +197,23 @@ export function KampungScreen() {
           </div>
         </div>
 
+        {(me.charge > 0 || me.lift > 2.2) && (
+          <div data-testid="kampung-power" className={`absolute ${touch ? "top-[33%]" : "bottom-[18%]"} left-1/2 flex w-44 -translate-x-1/2 flex-col items-center gap-1 text-center`}>
+            {me.charge > 0 ? (
+              <>
+                <p className="rounded-full bg-black/55 px-3 py-0.5 text-[11px] font-extrabold text-[#ffc94d]">TENAGA HARIMAU</p>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-black/50">
+                  <div className="h-full bg-gradient-to-r from-[#ffd54f] to-[#f2761b]" style={{ width: `${me.charge * 100}%` }} />
+                </div>
+              </>
+            ) : (
+              <p className="rounded-full bg-black/45 px-3 py-0.5 text-[11px] font-bold text-white">
+                {me.gliding ? "MELUNCUR" : touch ? "Ketuk Glide" : "Tahan Shift untuk meluncur"} · {Math.round(me.lift)} m
+              </p>
+            )}
+          </div>
+        )}
+
         {note && (
           <p key={note.id} data-testid="kampung-note" className="toast font-display absolute top-[24%] left-1/2 max-w-[90vw] -translate-x-1/2 text-center text-base">
             {note.text}
@@ -207,15 +232,21 @@ export function KampungScreen() {
               ))}
             </div>
           </div>
+        ) : touch ? (
+          <div className="flex items-end justify-between gap-1">
+            <div className="flex flex-col items-start gap-2">
+              {near && <TouchPill testid="kampung-talk" label={prompt || "Bicara"} onTap={() => useKampung.getState().interact()} />}
+              {handy && <TouchPill testid="kampung-bike" label={me.riding ? "Turun" : `Naik ${handy}`} onTap={() => (view.mount = true)} />}
+              {(me.holding || me.canPick) && !near && <TouchPill testid="kampung-pick" label={me.holding ? "Lempar" : "Ambil"} onTap={() => (view.use = true)} />}
+              <Joystick />
+            </div>
+            <TouchControls riding={me.riding} airborne={me.lift > 1} gliding={me.gliding} tiger={me.tiger} energy={me.energy} />
+          </div>
         ) : (
           <div className="flex items-end justify-between gap-2">
-            {touch ? (
-              <Joystick />
-            ) : (
-              <p className="rounded-full bg-black/35 px-3 py-1 text-[11px] font-bold text-white">
-                WASD lari · C jalan · Shift sprint · Spasi lompat · J pukul · K tendang · E interaksi/ambil/lempar · F naik/turun · H klakson · M peta · Esc menu
-              </p>
-            )}
+            <p className="rounded-full bg-black/35 px-3 py-1 text-[11px] font-bold text-white">
+              WASD lari · C jalan · Shift sprint (tahan: super sprint; ke dinding: wall run) · Spasi lompat (tahan: super jump) · Shift di udara: meluncur · X air dash · J pukul · K tendang · L cakar · G ground smash · T tenaga harimau · E interaksi · F naik/turun · H klakson · M peta · Esc menu
+            </p>
             <div className="pointer-events-auto flex flex-wrap items-end justify-end gap-2">
               {near && (
                 <Button variant="green" data-testid="kampung-talk" onClick={() => useKampung.getState().interact()}>
@@ -240,28 +271,20 @@ export function KampungScreen() {
                   <Button className="!px-4" data-testid="kampung-kick" onClick={() => (view.attack = "tendang")}>
                     Tendang
                   </Button>
-                </>
-              )}
-              {touch && me.riding && (
-                <Button className="!px-4" onClick={() => (view.horn = true)}>
-                  Klakson
-                </Button>
-              )}
-              {touch && !me.riding && (
-                <>
-                  <IconButton
-                    label="Sprint"
-                    className={running ? "ring-4 ring-[#f58a21]" : ""}
-                    onClick={() => {
-                      view.run = !running;
-                      setRunning(!running);
-                    }}
-                  >
-                    <Footprints className="size-6" />
-                  </IconButton>
-                  <IconButton label="Lompat" onClick={() => (view.jump = true)}>
-                    <ChevronsUp className="size-6" />
-                  </IconButton>
+                  <Button className="!px-4" data-testid="kampung-claw" onClick={() => (view.attack = "cakar")}>
+                    Cakar
+                  </Button>
+                  <Button className="!px-4" data-testid="kampung-smash" onClick={() => (view.smash = true)}>
+                    Gempur
+                  </Button>
+                  <Button className="!px-4" data-testid="kampung-surge" variant={me.tiger ? "primary" : undefined} onClick={() => (view.surge = true)}>
+                    Harimau
+                  </Button>
+                  {me.lift > 1 && (
+                    <Button className="!px-4" data-testid="kampung-dash" onClick={() => (view.dash = true)}>
+                      Dash
+                    </Button>
+                  )}
                 </>
               )}
             </div>

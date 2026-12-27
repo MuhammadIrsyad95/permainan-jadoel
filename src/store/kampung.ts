@@ -1,4 +1,4 @@
-/** Petualangan Guguak Tinggi: what the screen shows, and the progress kept on this device. */
+/** INYIAK HARIMAU (the Guguak Tinggi village): what the screen shows, and the progress kept on this device. */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { PEACE, offend, FINE, type Button, type Trouble } from "@/shared/kampung/combat";
@@ -22,6 +22,21 @@ export const kampungView = {
   draggedAt: -9,
   dog: [0, 0] as [number, number],
   jump: false,
+  /** Space or the jump button is down: gathering strength for a leap. */
+  jumpHeld: false,
+  /** Asked for and taken by the scene: an air dash, a ground smash, waking or resting the tiger. */
+  dash: false,
+  smash: false,
+  surge: false,
+  /** For the screen: whether the tiger is awake, and how much strength it has left, 0..1. */
+  tiger: false,
+  energy: 1,
+  /** Touch: the glide toggle. */
+  glide: false,
+  /** For the screen: gathering 0..1, height above the land, and whether gliding. */
+  charge: 0,
+  lift: 0,
+  gliding: false,
   /** Touch: the sprint toggle. */
   run: false,
   riding: false,

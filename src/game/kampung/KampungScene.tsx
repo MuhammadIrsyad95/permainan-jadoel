@@ -14,15 +14,17 @@ import { BENCH, LAPAU, MOSQUE, PLAZA } from "@/shared/kampung/places";
 import { drive, MOTORED, VEHICLES, type Motored, type VehicleKind } from "@/shared/kampung/vehicles";
 import { route } from "@/shared/kampung/route";
 import { deckY, groundY, nearestOn } from "@/shared/kampung/terrain";
-import { blocksView, CHUNK, inSawah, inGang, move, onRoad, PONDS, resolve, underCanopy, walkable, zoneOf, type Zone } from "@/shared/kampung/world";
+import { cling, dash, FLIGHT, fly, kickOff, leap, stranded, type Flyer } from "@/shared/kampung/flight";
+import { blocksView, CHUNK, findWall, inSawah, inGang, move, onRoad, PONDS, resolve, surfaceAt, underCanopy, walkable, zoneOf, type Zone } from "@/shared/kampung/world";
 import { kampungView as view, useKampung, type Near } from "@/store/kampung";
 import { QUALITY_PRESETS } from "@/config/quality";
 import { useQualityLevel, useSettings } from "@/store/settings";
 import { villageShown } from "@/store/villageLoad";
 import { strike } from "./actors";
-import { leafTexture, Sky, SUN_WAY, sway, surface, type Surface } from "./atmosphere";
+import { leafTexture, PASSER, Sky, SUN_WAY, sway, surface, type Surface } from "./atmosphere";
 import { Drift, Finish, Water } from "./effects";
 import { HeroHouses } from "./HeroHouses";
+import { tiger, TigerFx } from "./power";
 import { nearPlants } from "./trees";
 import { landmarks } from "./landmarks";
 import { Targets } from "./targets";
@@ -35,6 +37,9 @@ import { fill, pool } from "./pool";
 const WALK = 3.2;
 const RUN = 5.4;
 const SPRINT = 8.2;
+/** The tiger's legs: what a held sprint builds up to, awake or not. */
+const SUPER = 18;
+const SUPER_AWAKE = 26;
 const DOG_SPEED = 5;
 /** Faster against a bicycle, or there is no chase. */
 const DOG_SPRINT = 7.6;
@@ -74,8 +79,10 @@ export function prepareVillage() {
   villageLandmarks();
 }
 
-type Mode = "idle" | "move" | "ride" | "drive" | "sit" | "air";
-type Motion = { current: { mode: Mode; speed: number; fight: Fighter } };
+type Mode = "idle" | "move" | "ride" | "drive" | "sit" | "air" | "charge" | "leap" | "glide" | "land" | "dash" | "slam" | "wall";
+type Motion = { current: { mode: Mode; speed: number; fight: Fighter; roll: number; charge: number } };
+/** Where the body is when it is not simply on the ground. */
+const ON_FOOT = { y: 0, vy: 0, airborne: false, power: false, gliding: false, roll: 0, dash: 0, slam: false };
 /** No scrapping in the mosque yard. */
 const sacred = (x: number, z: number) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < 26 || Math.hypot(x - MOSQUE[0], z - MOSQUE[1]) < 24;
 
@@ -89,18 +96,34 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
     limbs.current[i] = group;
   };
   const phase = useRef(0);
-  useFrame((_, delta) => {
-    const { mode, speed, fight } = motion.current;
+  const eyes = useRef<THREE.Group>(null);
+  const claws = useRef<(THREE.Group | null)[]>([]);
+  useFrame(({ clock }, delta) => {
+    const { mode, speed, fight, roll, charge } = motion.current;
+    const crouch = mode === "charge" ? 0.35 + charge * 0.65 : mode === "land" ? 0.85 : 0;
+    const glide = mode === "glide";
+    const leaping = mode === "leap";
+    const dashing = mode === "dash";
+    const slam = mode === "slam";
+    const wall = mode === "wall";
+    if (eyes.current) eyes.current.visible = tiger.glow > 0.05;
+    for (const claw of claws.current) {
+      if (!claw) continue;
+      claw.visible = tiger.glow > 0.05;
+      claw.scale.setScalar(tiger.glow);
+    }
     const ride = mode === "ride";
     // In the saddle of a motorbike or the seat of a car, the legs are still.
     const driving = mode === "drive";
     const sit = mode === "sit";
     const air = mode === "air";
-    const moving = mode === "move";
-    const run = moving && speed > 3.8;
+    // Running up or along a wall the legs go as on the ground.
+    const moving = mode === "move" || wall;
+    const run = moving && (speed > 3.8 || wall);
+    const racing = run && !wall && speed > 11;
     const was = Math.sin(phase.current);
     // Cadence follows the ground covered, so the feet do not slide.
-    phase.current += delta * (ride ? speed * 0.8 : moving ? speed * (run ? 1.75 : 2.7) : 0);
+    phase.current += delta * (ride ? speed * 0.8 : wall ? 20 : moving ? Math.min(23, speed * (run ? 1.75 : 2.7)) : 0);
     const stride = moving ? Math.sin(phase.current) : 0;
     if (moving && Math.sign(stride) !== Math.sign(was)) sound.playStep(run ? 1 : 0.6);
     const bend = (group: THREE.Group | null, x: number, z = 0) => {
@@ -111,12 +134,17 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
     // How far into a blow, out and back.
     const swing = fight.move ? Math.sin(Math.PI * Math.min(1, fight.t / MOVES[fight.move].time)) : 0;
     const blow = fight.move;
-    const hip = driving ? 0.82 : ride ? 0.98 : sit ? 0.66 : 0.56 + Math.abs(stride) * (run ? 0.11 : 0.045);
+    const hip = driving ? 0.82 : ride ? 0.98 : sit ? 0.66 : glide ? 0.75 : 0.56 - crouch * 0.27 + Math.abs(stride) * (run ? 0.11 : 0.045);
     if (hips.current) hips.current.position.y = THREE.MathUtils.damp(hips.current.position.y, hip, 14, delta);
-    bend(torso.current, ride ? 0.4 : driving ? 0.12 : blow === "tendang" ? -0.3 * swing : run ? 0.34 : moving ? 0.08 : air ? 0.15 : 0);
-    if (torso.current) torso.current.rotation.y = blow === "pukul" ? swing * 0.7 : blow === "pukul2" ? -swing * 0.7 : 0;
+    bend(torso.current, slam ? 0.5 : dashing ? 0.2 : racing ? 0.68 : wall ? 0.3 : blow === "terkam" ? 0.6 * swing : glide ? 0.15 : leaping ? -0.12 : crouch ? crouch * 0.75 : ride ? 0.4 : driving ? 0.12 : blow === "tendang" ? -0.3 * swing : run ? 0.34 : moving ? 0.08 : air ? 0.15 : 0);
+    if (torso.current) torso.current.rotation.y = blow === "pukul" || blow === "cakar" ? swing * 0.8 : blow === "pukul2" || blow === "cakar2" ? -swing * 0.8 : 0;
     // The spinning kick turns the whole body round once.
-    if (hips.current) hips.current.rotation.y = blow === "putar" ? (fight.t / MOVES.putar.time) * Math.PI * 2 : 0;
+    if (hips.current) {
+      hips.current.rotation.y = blow === "putar" ? (fight.t / MOVES.putar.time) * Math.PI * 2 : 0;
+      // Gliding, the whole body lies along the wind and banks into its turns.
+      hips.current.rotation.x = THREE.MathUtils.damp(hips.current.rotation.x, glide ? 1.15 : dashing ? 1.35 : blow === "udara" ? 0.5 * swing : 0, dashing ? 18 : 7, delta);
+      hips.current.rotation.z = THREE.MathUtils.damp(hips.current.rotation.z, glide || wall ? roll * 0.6 : 0, 7, delta);
+    }
     for (const i of [0, 1]) {
       const side = i === 0 ? -1 : 1;
       const turn = Math.sin(phase.current + i * Math.PI);
@@ -130,18 +158,50 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
       }
       if ((blow === "tendang" || blow === "putar") && i === 1) [thigh, knee] = [-1.75 * swing, 0.3 * (1 - swing)];
       if (blow === "tendang" || blow === "putar") arm = -0.6 * swing;
+      // Claws: one arm sweeps across, then the other, then both come down together.
+      if ((blow === "cakar" && i === 1) || (blow === "cakar2" && i === 0)) arm = -2.1 * swing;
+      if (blow === "terkam") arm = -2.5 * swing;
+      if (blow === "udara") [thigh, knee, arm] = i === 1 ? [-1.8 * swing, 0.15, 0.8 * swing] : [0.3, 1.4, 0.8 * swing];
+      let spread = side * (ride || driving ? 0.06 : air ? 0.5 : blow === "putar" ? 1.2 : 0.18);
+      // A flutter in the limbs, so the body is never stiff in the air.
+      const flutter = Math.sin(phase.current * 0.6 + i * 2.4 + clock.elapsedTime * 12) * 0.07;
+      if (glide) [thigh, knee, arm, spread] = [0.22 + side * 0.1 + flutter, 0.45 + (i ? 0.3 : 0) + flutter, 0.55 + flutter, side * (1.25 + flutter)];
+      // Off the ground: one knee driven up, arms swept down and back.
+      // Flat out: the arms trail behind the body.
+      if (racing) [arm, spread] = [0.95 + stride * side * 0.25, side * 0.3];
+      if (dashing) [thigh, knee, arm, spread] = [0.3 + i * 0.25, 0.5 + i * 0.5, 1 + flutter, side * 0.45];
+      if (slam) [thigh, knee, arm, spread] = [-1.3 - i * 0.2, 1.9, -2.7 + flutter, side * 0.3];
+      if (leaping) [thigh, knee, arm, spread] = [i ? -1.35 : 0.3 + flutter, i ? 1.9 : 0.25, 0.75 + flutter, side * 0.45];
+      // Gathering, and taking the weight of a landing, with a hand towards the ground.
+      if (crouch) [thigh, knee, arm, spread] = [-1.15 * crouch - (i ? 0.25 : 0), 2 * crouch, mode === "land" && i ? -0.9 : 0.6 * crouch, side * 0.45];
       bend(limbs.current[i], thigh);
       bend(limbs.current[2 + i], knee);
-      bend(limbs.current[4 + i], arm, side * (ride || driving ? 0.06 : air ? 0.5 : blow === "putar" ? 1.2 : 0.18));
+      bend(limbs.current[4 + i], arm, spread);
     }
   });
   return (
     <group ref={hips} position-y={0.56}>
       <group ref={torso}>
         <mesh renderOrder={2} geometry={parts.trunk} material={material} castShadow />
+        <group ref={eyes} visible={false}>
+          {[-1, 1].map((side) => (
+            <mesh key={side} position={[side * 0.082, 0.787, 0.228]} scale={[1.25, 0.8, 0.5]}>
+              <sphereGeometry args={[0.034, 8, 6]} />
+              <meshBasicMaterial color={[3.2, 1.7, 0.15]} fog={false} />
+            </mesh>
+          ))}
+        </group>
         {[0, 1].map((i) => (
           <group key={i} ref={limb(4 + i)} position={[i === 0 ? -0.245 : 0.245, 0.43, 0]}>
             <mesh renderOrder={2} geometry={parts.arm} material={material} castShadow />
+            <group ref={(node) => void (claws.current[i] = node)} position={[0, -0.4, 0.02]} visible={false}>
+              {[-1, 0, 1].map((k) => (
+                <mesh key={k} position={[k * 0.035, -0.08, 0]} rotation={[Math.PI, 0, k * -0.2]}>
+                  <coneGeometry args={[0.014, 0.17, 5]} />
+                  <meshBasicMaterial color={[2.6, 1.2, 0.2]} transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+                </mesh>
+              ))}
+            </group>
           </group>
         ))}
       </group>
@@ -319,9 +379,28 @@ export default function KampungScene() {
   const motored = useRef<Partial<Record<Motored, THREE.Group | null>>>({});
   const dog = useRef<THREE.Mesh>(null);
   const horizon = useRef<THREE.Mesh>(null);
-  const motion = useRef<{ mode: Mode; speed: number; fight: Fighter }>({ mode: "idle", speed: 0, fight: CALM });
+  const motion = useRef({ mode: "idle" as Mode, speed: 0, fight: CALM as Fighter, roll: 0, charge: 0 });
   const heading = useRef(0);
-  const height = useRef({ y: 0, vy: 0 });
+  const body = useRef({ ...ON_FOOT, placed: false });
+  /** Seconds Space has been down (null when not gathering), recovery after landing, the camera's dip, and the last safe ground. */
+  const strength = useRef({
+    held: null as number | null,
+    landing: 0,
+    dip: 0,
+    since: 9,
+    safe: [SPAWN[0], SPAWN[1]] as [number, number],
+    /** Seconds of unbroken sprint: what a super sprint grows from. */
+    sprint: 0,
+    /** On a wall: climbing or running along it, and for how long. */
+    wall: null as { climb: boolean; t: number } | null,
+    /** Before the same or another wall can be taken again. */
+    wallRest: 0,
+    dashes: 0,
+    dashRest: 0,
+    energy: 1,
+    awake: false,
+    puff: 0,
+  });
   const speed = useRef(0);
   const keys = useRef(new Set<string>());
   const trail = useRef<[number, number][]>([]);
@@ -363,6 +442,9 @@ export default function KampungScene() {
       view.mount = false;
       view.sitting = false;
       view.run = false;
+      view.glide = false;
+      view.jumpHeld = false;
+      view.dash = view.smash = view.surge = view.tiger = false;
       view.vehicle = "sepeda";
       view.attack = null;
       view.stamina = 1;
@@ -397,6 +479,10 @@ export default function KampungScene() {
       if (e.code === "KeyJ" && !e.repeat) view.attack = "pukul";
       if (e.code === "KeyK" && !e.repeat) view.attack = "tendang";
       if (e.code === "KeyH" && !e.repeat) view.horn = true;
+      if (e.code === "KeyL" && !e.repeat) view.attack = "cakar";
+      if (e.code === "KeyX" && !e.repeat) view.dash = true;
+      if (e.code === "KeyG" && !e.repeat) view.smash = true;
+      if (e.code === "KeyT" && !e.repeat) view.surge = true;
       if (e.code === "KeyE" && !e.repeat) {
         if (store.near && !view.holding) store.interact();
         else view.use = true;
@@ -417,6 +503,7 @@ export default function KampungScene() {
       window.removeEventListener("blur", blur);
       if (view.riding && view.vehicle === "sepeda") view.bike = [view.x, view.z];
       view.riding = false;
+      PASSER.value.z = 0;
       useKampung.getState().savePosition([view.x, view.z], view.bike);
       useKampung.setState({ dialog: null, near: null, note: null, panel: null });
     };
@@ -488,6 +575,7 @@ export default function KampungScene() {
     }
     // Getting on and off whatever is at hand.
     const stands = (kind: VehicleKind): readonly [number, number] => (kind === "sepeda" ? view.bike : [view.parked[kind][0], view.parked[kind][1]]);
+    if (view.mount && body.current.airborne) view.mount = false;
     if (view.mount) {
       view.mount = false;
       if (view.riding) {
@@ -515,16 +603,148 @@ export default function KampungScene() {
     const moving = push > 0.15;
     // Getting up is just walking off.
     if (view.sitting && (moving || view.jump)) view.sitting = false;
-    const h = height.current;
-    if (view.jump && h.y === 0 && !busy && !view.riding) h.vy = 5.2;
+    const f = body.current;
+    const power = strength.current;
+    if (!f.placed) [f.y, f.placed] = [groundY(view.x, view.z), true];
+    /** Put down somewhere else: whatever was going on in the air is over. */
+    const setDown = () => {
+      Object.assign(f, ON_FOOT, { y: groundY(view.x, view.z) });
+      power.held = null;
+      power.landing = 0;
+      power.sprint = 0;
+      power.wall = null;
+      speed.current = 0;
+    };
+    const flyer = (): Flyer => ({ x: view.x, z: view.z, y: f.y, vy: f.vy, speed: speed.current, heading: heading.current, airborne: f.airborne, power: f.power, gliding: f.gliding, roll: f.roll, dash: f.dash, slam: f.slam });
+    const settle = ({ x, z, speed: pace, heading: way, ...rest }: Flyer) => {
+      [view.x, view.z, speed.current, heading.current] = [x, z, pace, way];
+      Object.assign(f, rest);
+    };
+    power.landing = Math.max(0, power.landing - delta);
+    power.since += delta;
+    // Tiger power: twenty seconds awake from full, half a minute to gather again.
+    if (view.surge) {
+      view.surge = false;
+      if (power.awake) power.awake = false;
+      else if (power.energy > 0.3 && !busy) {
+        power.awake = true;
+        tiger.bursts.push({ x: view.x, y: f.y, z: view.z, strength: 0.7 });
+        sound.playThud(2);
+        sound.playWind(1);
+      }
+    }
+    if (!store.panel) power.energy = Math.max(0, Math.min(1, power.energy + delta * (power.awake ? -1 / 20 : 1 / 30)));
+    if (power.energy <= 0) power.awake = false;
+    const boost = power.awake ? 1.15 : 1;
+    const shift = Boolean(has("ShiftLeft", "ShiftRight")) || view.run || view.glide;
+    power.wallRest = Math.max(0, power.wallRest - delta);
+    power.dashRest = Math.max(0, power.dashRest - delta);
+    if (!f.airborne) power.dashes = 0;
+
+    // Wall run: hold sprint into or along a wall, from the air or at full tilt.
+    const able = !view.riding && !busy && !store.panel && !view.sitting;
+    let clung: ReturnType<typeof findWall> = null;
+    if (able && shift && !f.slam && !(f.dash ?? 0) && power.wallRest === 0 && (power.wall || f.airborne || speed.current > 9)) {
+      const [hx, hz] = [Math.sin(heading.current), Math.cos(heading.current)];
+      clung = findWall(view.x, view.z, f.y, 0.9, power.wall ? 0.3 : 1.7);
+      if (clung && !power.wall) {
+        // How squarely it is being run at: straight on climbs, at a slant runs along.
+        const square = hx * clung.nx + hz * clung.nz;
+        if (square < 0.15 && (moving || speed.current > 5)) {
+          power.wall = { climb: square < -0.8, t: 0 };
+          if (!f.airborne) power.sprint = 0;
+          f.vy = 3;
+          tiger.bursts.push({ x: view.x, y: f.y, z: view.z, strength: 0.15 });
+        } else clung = null;
+      }
+    }
+    if (power.wall && !store.panel) {
+      const on = power.wall;
+      on.t += delta;
+      if (!clung || on.t > FLIGHT.wall.longest || (on.t > 0.25 && f.y - surfaceAt(view.x, view.z, f.y) < 0.05)) {
+        // Over the top of a climb, or out of wall: carry on through the air.
+        if (on.climb && on.t <= FLIGHT.wall.longest) {
+          f.vy = 9;
+          speed.current = 7;
+        }
+        power.wall = null;
+        power.wallRest = 0.25;
+      } else if (view.jump) {
+        view.jump = false;
+        settle(kickOff(flyer(), clung, view.yaw));
+        power.wall = null;
+        power.wallRest = 0.3;
+        power.dashes = 0;
+        power.since = 0;
+        tiger.bursts.push({ x: view.x, y: f.y, z: view.z, strength: 0.35 });
+        sound.playThud(1.5);
+        sound.playSwish();
+      } else {
+        settle(cling(flyer(), clung, on.climb, delta));
+      }
+    }
+
+    // Air dash.
+    if (view.dash) {
+      view.dash = false;
+      if (able && f.airborne && !f.slam && power.dashRest === 0 && power.dashes < FLIGHT.dash.perFlight + (power.awake ? 1 : 0)) {
+        settle(dash(flyer(), { side, ahead, glide: false, yaw: view.yaw }, view.pitch));
+        power.wall = null;
+        power.wallRest = 0.1;
+        power.dashes++;
+        power.dashRest = power.awake ? 0.35 : FLIGHT.dash.cooldown;
+        power.since = 9;
+        tiger.bursts.push({ x: view.x, y: f.y - 0.5, z: view.z, strength: 0.1 });
+        sound.playSwish();
+        sound.playWind(1);
+      }
+    }
+
+    // Ground smash: from the air straight down; from the ground with a short jump first.
+    if (view.smash) {
+      view.smash = false;
+      if (able && !f.slam && !view.holding) {
+        if (!f.airborne) f.vy = 10;
+        Object.assign(f, { airborne: true, power: true, gliding: false, slam: true, dash: 0 });
+        power.wall = null;
+        power.held = null;
+        sound.playSwish();
+      }
+    }
+
+    // Space: a tap hops, holding gathers the tiger's strength and letting go leaps.
+    const spaceDown = view.jumpHeld || Boolean(has("Space"));
+    if (view.jump && !f.airborne && !busy && !view.riding && !view.holding && !store.panel) power.held = 0;
     view.jump = false;
-    h.vy -= 14 * delta;
-    h.y = Math.max(0, h.y + h.vy * delta);
-    if (h.y === 0) h.vy = 0;
+    if (power.held !== null) {
+      if (busy || view.riding || f.airborne) power.held = null;
+      else if (spaceDown && power.held < FLIGHT.tap + FLIGHT.charge + 1) power.held += delta;
+      else {
+        settle(leap(flyer(), power.held, boost));
+        if (f.power) {
+          const strong = Math.min(1, (power.held - FLIGHT.tap) / FLIGHT.charge);
+          tiger.bursts.push({ x: view.x, y: f.y, z: view.z, strength: 0.4 + strong * 0.6 });
+          sound.playThud(1 + strong * 2);
+          sound.playSwish();
+          power.since = 0;
+          power.landing = 0;
+        }
+        power.held = null;
+      }
+    }
 
     // Punching and kicking, on foot only.
     const t = timers.current;
     let fight = motion.current.fight;
+    if (f.airborne && view.attack && !view.holding) {
+      // One blow to a flight path: a diving kick that carries the body on.
+      view.attack = null;
+      if (!busy && !fight.move && !f.slam && !power.wall) {
+        fight = { ...CALM, move: "udara" };
+        speed.current = Math.min(30, speed.current + 6);
+        sound.playSwish();
+      }
+    }
     if (view.attack && !view.holding) {
       if (!busy && !view.riding && !view.sitting) {
         if (sacred(view.x, view.z)) {
@@ -540,32 +760,88 @@ export default function KampungScene() {
       }
       view.attack = null;
     }
-    const stepped = step(fight, delta);
+    // Quick hands, quicker with the tiger awake.
+    const stepped = step(fight, delta * (power.awake ? 1.5 : 1.15));
     motion.current.fight = stepped.fighter;
-    if (stepped.struck) {
-      if (stepped.struck === "tendang" || stepped.struck === "putar") view.kicked = true;
-      const hit = strike(stepped.struck, view.x, view.z, heading.current);
+    const now = stepped.fighter.move;
+    if (now && now !== fight.move && now.startsWith("cakar")) sound.playSwish();
+    /** Lands a blow on whoever is there, under the village's rules. */
+    const land = (move: NonNullable<typeof now>) => {
+      if (move === "tendang" || move === "putar" || move === "udara" || move === "gempur") view.kicked = true;
+      if (move === "cakar" || move === "cakar2" || move === "terkam") {
+        const size = move === "terkam" ? 1.5 : 1;
+        for (const side of move === "terkam" ? [-1, 1] : [move === "cakar" ? 1 : -1]) tiger.slashes.push({ x: view.x, y: f.y, z: view.z, heading: heading.current, side, size });
+      }
+      // Too high above the street to reach anyone in it.
+      if (sacred(view.x, view.z) || f.y - surfaceAt(view.x, view.z, f.y) > 2.5 || f.y - groundY(view.x, view.z) > 2.5) return;
+      const hit = strike(move, view.x, view.z, heading.current, power.awake && move === "gempur" ? 2 : 0, power.awake ? 1 : 0);
+      if (hit.length) tiger.bursts.push({ x: view.x + Math.sin(heading.current) * 0.9, y: f.y + 0.6, z: view.z + Math.cos(heading.current) * 0.9, strength: 0.05 });
       if (hit.includes("dewasa")) {
         sound.playThud(2);
         if (useKampung.getState().misbehaved()) {
           [view.x, view.z] = SPAWN;
-          speed.current = 0;
+          setDown();
         }
       } else if (hit.includes("anak") || hit.includes("lansia")) {
         store.update(store.progress, "Mereka menghindar. Jangan ganggu anak-anak dan orang tua.");
       }
-    }
+    };
+    if (stepped.struck) land(stepped.struck);
     if (store.trouble.level && !store.panel) useKampung.setState({ trouble: cool(useKampung.getState().trouble, delta) });
 
-    const sprinting = !view.riding && moving && (view.run || Boolean(has("ShiftLeft", "ShiftRight"))) && view.stamina > 0.02;
-    view.stamina = Math.max(0, Math.min(1, view.stamina + delta * (sprinting ? -0.16 : 0.22)));
+    const sprinting = !view.riding && !f.airborne && moving && (view.run || Boolean(has("ShiftLeft", "ShiftRight"))) && (view.stamina > 0.02 || power.awake);
+    // The tiger tires much less than a child; awake, not at all.
+    view.stamina = Math.max(0, Math.min(1, view.stamina + delta * (sprinting ? (power.awake ? 0.1 : -0.07) : 0.22)));
+    // The longer the sprint holds, the faster it grows; it survives a hop or a short flight.
+    power.sprint = sprinting ? Math.min(3, power.sprint + delta) : f.airborne && shift ? power.sprint : Math.max(0, power.sprint - delta * 4);
     // A light touch on the stick walks; so does holding C.
     const stick = Math.hypot(controls.joystick.x, controls.joystick.y);
     const strolling = Boolean(has("KeyC")) || (stick > 0.15 && stick < 0.6);
     // Mud in the rice fields slows the feet, unless jumping over it.
-    const mud = h.y === 0 && inSawah(view.x, view.z) ? (view.riding ? 0.45 : 0.65) : 1;
+    const mud = !f.airborne && inSawah(view.x, view.z) ? (view.riding ? 0.45 : 0.65) : 1;
 
-    if (vehicle && view.vehicle !== "sepeda") {
+    if (power.wall) {
+      // The wall run has already moved the body.
+    } else if (f.airborne) {
+      if (!store.panel) {
+        const gliding = f.gliding;
+        const slammed = f.slam;
+        const next = fly(flyer(), { side: busy ? 0 : side, ahead: busy ? 0 : ahead, glide: !busy && (view.glide || Boolean(has("ShiftLeft", "ShiftRight"))), yaw: view.yaw, boost }, delta);
+        settle(next.flyer);
+        if (f.gliding && !gliding) sound.playWind(1);
+        // The camera comes round behind a flight, unless it is being turned by hand.
+        if (f.power && speed.current > 6 && state.clock.elapsedTime - view.draggedAt > 0.9) {
+          view.yaw += Math.atan2(Math.sin(heading.current - view.yaw), Math.cos(heading.current - view.yaw)) * Math.min(1, delta * (f.gliding ? 2 : 1));
+        }
+        if (next.landed !== null) {
+          if (stranded(view.x, view.z, f.y) || (deckY(view.x, view.z) === null && PONDS.some((p) => Math.abs(view.x - p.x) < p.w / 2 && Math.abs(view.z - p.z) < p.d / 2))) {
+            [view.x, view.z] = power.safe;
+            setDown();
+            store.update(store.progress, "Tidak bisa berpijak di sana. Kembali ke tempat lompatan.");
+          } else if (slammed) {
+            // The blow itself: a ring of force, everything near thrown back.
+            tiger.bursts.push({ x: view.x, y: f.y, z: view.z, strength: power.awake ? 1.6 : 1.1 });
+            sound.playThud(3);
+            sound.playTins();
+            power.landing = 0.5;
+            power.dip = 1;
+            speed.current = 0;
+            PASSER.value.z = 1.6;
+            fight = { ...CALM, move: "gempur", t: 0.05 };
+            motion.current.fight = fight;
+            land("gempur");
+          } else if (next.landed > 8) {
+            const hard = next.landed > FLIGHT.hard;
+            tiger.bursts.push({ x: view.x, y: f.y, z: view.z, strength: Math.min(1, next.landed / 34) });
+            sound.playThud(hard ? 3 : 1);
+            power.landing = hard ? 0.5 : 0.18;
+            power.dip = Math.min(1, next.landed / 30);
+            if (hard) speed.current *= shift ? 0.6 : 0.25;
+            if (hard) PASSER.value.z = 1;
+          }
+        }
+      }
+    } else if (vehicle && view.vehicle !== "sepeda") {
       // Motorbike and car are steered, not pointed.
       const next = drive(vehicle, speed.current, heading.current, busy ? 0 : THREE.MathUtils.clamp(ahead, -1, 1) * mud, busy ? 0 : THREE.MathUtils.clamp(side, -1, 1), delta);
       speed.current = next.speed;
@@ -586,26 +862,34 @@ export default function KampungScene() {
         const [fx, fz] = [Math.sin(view.yaw), Math.cos(view.yaw)];
         goal = Math.atan2(fx * ahead - fz * side, fz * ahead + fx * side);
         // A bicycle turns in an arc; feet turn quickly.
-        heading.current += Math.atan2(Math.sin(goal - heading.current), Math.cos(goal - heading.current)) * (1 - Math.exp(-(view.riding ? 4 : 12) * delta));
+        heading.current += Math.atan2(Math.sin(goal - heading.current), Math.cos(goal - heading.current)) * (1 - Math.exp(-(view.riding ? 4 : speed.current > 11 ? 5 : 12) * delta));
         // The camera drifts round behind when going forwards.
         if (ahead > 0.3 && state.clock.elapsedTime - view.draggedAt > 1.5) {
           view.yaw += Math.atan2(Math.sin(goal - view.yaw), Math.cos(goal - view.yaw)) * delta * (view.riding ? 1.5 : 0.8);
         }
       }
-      const top = view.riding ? VEHICLES.sepeda.top : sprinting ? SPRINT : strolling ? WALK * 0.7 : RUN;
+      const flat = power.awake ? SUPER_AWAKE : SUPER;
+      const top = view.riding ? VEHICLES.sepeda.top : sprinting ? SPRINT + (flat - SPRINT) * THREE.MathUtils.smoothstep(power.sprint, 0.5, 2.2) : strolling ? WALK * 0.7 : RUN;
       // A blow plants the feet.
-      const planted = motion.current.fight.move && h.y === 0 ? 0.25 : 1;
+      // Gathering for a leap slows the feet; a hard landing all but stops them.
+      const planted = power.landing > 0.2 ? 0.1 : motion.current.fight.move || (power.held ?? 0) > FLIGHT.tap ? 0.25 : 1;
       const wish = moving && !braking ? top * (strolling ? 1 : push) * mud * planted : 0;
       // Gathering speed and losing it both take a moment.
-      const rate = view.riding ? (braking ? 4.5 : wish > speed.current ? 1.6 : 0.9) : wish > speed.current ? 7 : 11;
+      // Above a child's pace it takes longer to gather and to shed.
+      const rate = view.riding ? (braking ? 4.5 : wish > speed.current ? 1.6 : 0.9) : wish > speed.current ? (speed.current > RUN ? 2.5 : 7) : speed.current > SPRINT ? 3.5 : 11;
       speed.current = THREE.MathUtils.damp(speed.current, wish, rate, delta);
     }
-    if (Math.abs(speed.current) > 0.05) {
+    if (!f.airborne && Math.abs(speed.current) > 0.05) {
       const way = heading.current;
       const from = [view.x, view.z] as const;
       const radius = vehicle ? vehicle.radius : 0.35;
       const [fx, fz] = [Math.sin(way), Math.cos(way)];
-      [view.x, view.z] = move(from, [view.x + fx * speed.current * delta, view.z + fz * speed.current * delta], radius);
+      // On foot a roof or a low wall below the feet is no obstacle.
+      // In short steps at speed, so that no fence is run through.
+      const strides = vehicle ? 1 : Math.max(1, Math.ceil((Math.abs(speed.current) * delta) / 0.3));
+      for (let i = 0; i < strides; i++) {
+        [view.x, view.z] = move([view.x, view.z], [view.x + (fx * speed.current * delta) / strides, view.z + (fz * speed.current * delta) / strides], radius, vehicle ? undefined : f.y);
+      }
       // A long vehicle also stops at its nose and tail.
       if (vehicle?.reach) {
         const end = vehicle.reach * Math.sign(speed.current);
@@ -624,9 +908,32 @@ export default function KampungScene() {
       // Running into something takes the speed off.
       if (Math.hypot(view.x - from[0], view.z - from[1]) < Math.abs(speed.current) * delta * 0.3) speed.current *= vehicle ? 0.3 : 0.6;
     }
-    if (view.riding && view.vehicle === "sepeda") view.bike = [view.x, view.z];
+    if (!f.airborne) {
+      const under = view.riding ? groundY(view.x, view.z) : surfaceAt(view.x, view.z, f.y);
+      // Off the edge of a roof or a ledge.
+      if (!view.riding && f.y - under > 0.6) Object.assign(f, { airborne: true, power: f.y - under > 2.5, vy: 0 });
+      else f.y = under;
+    }
+    const low = groundY(view.x, view.z);
+    const lift = f.y - low;
+    // Dust from flying feet, and the plants bowing as they are passed.
+    power.puff -= delta;
+    if (!f.airborne && !view.riding && speed.current > 11 && power.puff <= 0) {
+      power.puff = 0.12;
+      tiger.bursts.push({ x: view.x - Math.sin(heading.current) * 0.6, y: f.y, z: view.z - Math.cos(heading.current) * 0.6, strength: -0.3 });
+    }
+    const rush = lift < 4 && speed.current > 7 ? Math.min(1, (speed.current - 7) / 12) : 0;
+    PASSER.value.set(view.x, view.z, Math.max(rush, PASSER.value.z * Math.exp(-3 * delta)), PASSER.value.z > 1 ? 9 : 5);
+    if (!f.airborne && lift < 0.5 && walkable(view.x, view.z)) power.safe = [view.x, view.z];
+    if (!f.airborne) view.glide = false;
+    view.lift = lift;
+    view.gliding = f.gliding;
+    view.charge = power.held !== null ? Math.max(0, Math.min(1, (power.held - FLIGHT.tap) / FLIGHT.charge)) : 0;
+    view.tiger = power.awake;
+    view.energy = power.energy;
     view.heading = heading.current;
-    view.speed = Math.abs(speed.current);
+    // Those in the street need not get out of the way of someone high overhead.
+    view.speed = lift > 2 ? 0 : Math.abs(speed.current);
     if (view.horn) {
       view.horn = false;
       if (view.riding) {
@@ -635,21 +942,34 @@ export default function KampungScene() {
       }
     }
 
-    const floor = groundY(view.x, view.z);
-    motion.current.mode = view.riding ? (view.vehicle === "sepeda" ? "ride" : "drive") : view.sitting ? "sit" : h.y > 0.05 ? "air" : speed.current > 0.3 ? "move" : "idle";
-    motion.current.speed = Math.abs(speed.current);
+    motion.current.mode = view.riding
+      ? view.vehicle === "sepeda" ? "ride" : "drive"
+      : view.sitting ? "sit"
+      : power.wall ? "wall"
+      : f.airborne ? (f.slam ? "slam" : (f.dash ?? 0) > 0 ? "dash" : f.gliding ? "glide" : f.power && f.vy > 6 && power.since < 1 ? "leap" : "air")
+      : view.charge > 0 ? "charge"
+      : power.landing > 0 ? "land"
+      : speed.current > 0.3 ? "move" : "idle";
+    motion.current.roll = f.roll;
+    motion.current.charge = view.charge;
+    tiger.aura = power.awake;
+    tiger.glow = THREE.MathUtils.damp(tiger.glow, power.awake || power.wall || motion.current.fight.move?.startsWith("cakar") || motion.current.fight.move === "terkam" || view.charge > 0 || (f.airborne && f.power) || power.landing > 0 ? 1 : 0, 10, delta);
+    tiger.charge = view.charge;
+    tiger.trail = (f.airborne && f.power && (f.gliding || f.vy > 8 || f.slam || (f.dash ?? 0) > 0)) || (!view.riding && speed.current > 14);
+    tiger.at.set(view.x, f.y, view.z);
+    motion.current.speed = power.wall ? 12 : Math.abs(speed.current);
     if (view.sitting) {
       player.current?.position.set(BENCH[0], groundY(BENCH[0], BENCH[1]), BENCH[1]);
       if (player.current) player.current.rotation.y = LAPAU[4];
     } else {
-      player.current?.position.set(view.x, floor + h.y, view.z);
+      player.current?.position.set(view.x, f.y, view.z);
       if (player.current) player.current.rotation.y = heading.current;
     }
     // Inside the car the driver is out of sight.
     if (player.current) player.current.visible = !(view.riding && view.vehicle === "mobil");
     if (shade.current) {
-      shade.current.visible = !shadows || h.y > 0;
-      shade.current.position.set(view.x, floor + 0.15, view.z);
+      shade.current.visible = !shadows || lift > 0.05;
+      shade.current.position.set(view.x, surfaceAt(view.x, view.z, f.y) + 0.15, view.z);
     }
     const wheels = bike.current;
     if (wheels) {
@@ -702,7 +1022,7 @@ export default function KampungScene() {
     }
 
     // What being here does: errand steps, things picked up, places found.
-    const change = tick(store.progress, [view.x, view.z], view.riding && view.vehicle === "sepeda", view.dog);
+    const change = lift > 3 ? { progress: store.progress } : tick(store.progress, [view.x, view.z], view.riding && view.vehicle === "sepeda", view.dog);
     if (change.progress !== store.progress) {
       store.apply(change);
       if (change.caught) {
@@ -710,6 +1030,7 @@ export default function KampungScene() {
         view.riding = false;
         speed.current = 0;
         [view.x, view.z] = CHECKPOINT;
+        setDown();
       } else if (change.progress.coins > store.progress.coins) sound.playFanfare();
       else if (stepOf(change.progress)?.kind !== "flee") sound.playScore();
     }
@@ -723,6 +1044,7 @@ export default function KampungScene() {
       const d = Math.hypot(view.x - npc.at[0], view.z - npc.at[1]);
       if (d < best) [near, best] = [id as NpcId, d];
     }
+    if (lift > 1.2 || f.airborne) near = null;
     if (near !== store.near) store.setNear(near);
 
     t.zones += delta;
@@ -731,7 +1053,7 @@ export default function KampungScene() {
       for (const { key } of world) zones.current[key] = zoneOf(key, view.x, view.z, zones.current[key]);
     }
     t.save += delta;
-    if (t.save > 2) {
+    if (t.save > 2 && !f.airborne && !power.wall) {
       t.save = 0;
       store.savePosition([view.x, view.z], view.bike);
     }
@@ -756,7 +1078,14 @@ export default function KampungScene() {
     // Camera: behind and above, drawn in when a house would hide the player, and kept over the land.
     const lens = state.camera as THREE.PerspectiveCamera;
     const portrait = state.size.width < state.size.height;
-    const boom = ((portrait ? 7.6 : 5.6) + (view.riding ? VEHICLES[view.vehicle].boom : 0)) * view.zoom;
+    // High up and gliding the camera draws back, to show the land ahead.
+    const high = THREE.MathUtils.smoothstep(lift, 1.5, 12);
+    const boom = ((portrait ? 7.6 : 5.6) + (view.riding ? VEHICLES[view.vehicle].boom : 0) + high * 2.5 + (f.gliding ? 1.5 : 0) + (view.riding ? 0 : THREE.MathUtils.smoothstep(speed.current, 9, 24) * 1.6)) * view.zoom;
+    /** Above the houses there is nothing to get round. */
+    const aloft = lift > 2.2;
+    const floor = f.y - lift;
+    // It follows part of a hop, and all but a little of a real climb.
+    const follow = lift < 1.5 ? lift * 0.4 : lift - 0.9;
     const full = boom * Math.cos(view.pitch);
     /** How far back the camera can go that way before meeting a wall or its eaves. */
     const clear = (yaw: number) => {
@@ -764,10 +1093,10 @@ export default function KampungScene() {
       while (r < full && !blocksView(view.x - Math.sin(yaw) * (r + 0.4), view.z - Math.cos(yaw) * (r + 0.4), 0.55)) r += 0.4;
       return Math.min(r, full);
     };
-    const sheltered = underCanopy(view.x, view.z);
-    let free = sheltered ? Math.min(full, 2.4) : clear(view.yaw);
+    const sheltered = !aloft && underCanopy(view.x, view.z);
+    let free = aloft ? full : sheltered ? Math.min(full, 2.4) : clear(view.yaw);
     // Standing with a wall at the back, it swings round to the open side by itself.
-    if (free < 3 && !sheltered && !moving && !view.sitting && state.clock.elapsedTime - view.draggedAt > 1.2) {
+    if (free < 3 && !aloft && !sheltered && !moving && !view.sitting && state.clock.elapsedTime - view.draggedAt > 1.2) {
       let turn = 0;
       let most = free + 0.8;
       for (const t of [0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
@@ -791,14 +1120,20 @@ export default function KampungScene() {
     const rim = view.x < -90 && !onBridge ? Math.max(0, 1 - nearestOn(CLIFF, view.x, view.z).d / 40) : 0;
     // Pushed in by a wall it stays low, under the eaves, and looks at the player.
     const open = Math.min(1, back / full);
-    let ey = floor + (squeezed ? 2.45 : 1.9 + (boom * Math.sin(view.pitch) - 0.4) * open * open) + rim * 7 + h.y * 0.4;
+    let ey = floor + (squeezed ? 2.45 : 1.9 + (boom * Math.sin(view.pitch) - 0.4) * open * open) + rim * 7 + follow;
     // A bank halfway must not cut the line of sight.
     if (!onBridge) ey = Math.max(ey, groundY(ex, ez) + 1.5, 2 * (groundY((view.x + ex) / 2, (view.z + ez) / 2) + 0.8) - floor - 0.9);
+    // Nor may the camera end up inside a roof the player is above.
+    if (aloft) ey = Math.max(ey, surfaceAt(ex, ez, f.y + 4) + 1);
+    // One dip on landing, dying away at once; no shaking.
+    power.dip *= Math.exp(-7 * delta);
+    ey -= power.dip * 0.55;
     eye.current.set(ex, ey, ez);
     if (lens.position.distanceTo(eye.current) > 30) lens.position.copy(eye.current);
-    else lens.position.lerp(eye.current, 1 - Math.exp(-12 * delta));
-    const beyond = (squeezed ? 0.55 : 3.5 * open * open) + rim * 6;
-    lens.lookAt(view.x + fx * beyond, floor + 1.2 - rim * 6 + h.y * 0.4, view.z + fz * beyond);
+    else lens.position.lerp(eye.current, 1 - Math.exp(-(f.airborne ? 20 : 12) * delta));
+    const beyond = (squeezed ? 0.55 : 3.5 * open * open) + rim * 6 + (f.gliding ? 7 : 0);
+    // Gliding it looks a little down, at what is coming.
+    lens.lookAt(view.x + fx * beyond, floor + 1.2 - rim * 6 + follow - (f.gliding ? 1.4 : 0) - power.dip * 0.3, view.z + fz * beyond);
     if (process.env.NODE_ENV !== "production" && view.drone) {
       lens.position.set(view.x, floor + view.drone, view.z + view.drone * 0.02);
       lens.lookAt(view.x, floor, view.z);
@@ -883,6 +1218,7 @@ export default function KampungScene() {
       ))}
 
       <Life material={assets.material} />
+      <TigerFx />
       <Waypoint />
 
       <mesh ref={dog} geometry={assets.dog} material={assets.material} castShadow />
