@@ -118,3 +118,26 @@ Rincian: [peta/GUGUAK_STREETVIEW_RESEARCH.md](peta/GUGUAK_STREETVIEW_RESEARCH.md
 ## Rancangan visual
 
 Konsep, zona, landmark, aset, dan performa: [peta/GUGUAK_DESAIN_VISUAL.md](peta/GUGUAK_DESAIN_VISUAL.md).
+
+## Upgrade grafis tahap 1 (belum di-commit)
+
+Cahaya sore dengan bayangan lebih jelas, langit dengan matahari dan awan, detail serta relief tanah di shader, rumput lebih
+rapat dan daun bergerak tertiup angin, serta kontur erosi di lahan jauh dari jalan dan bangunan. Belum: material PBR
+penuh, shader air, volumetric light, partikel, bloom dan color grading. Satu pengukuran build produksi di titik awal:
+60 FPS di tiga kualitas, 66-108 draw call, 443-764 ribu segitiga.
+
+## Upgrade grafis tahap 2 (belum di-commit)
+
+Tekstur material prosedural dengan relief, material PBR di kualitas Tinggi, relief kusen dan atap seng, shader air,
+daun beterbangan, serta bloom, color grading, dan berkas cahaya di kualitas Tinggi. **Performa belum memenuhi target:**
+satu pengukuran build produksi 60 / 46 / 27 FPS (Rendah / Sedang / Tinggi); angka 60 FPS pada catatan tahap 1 tidak
+berlaku lagi.
+
+## Upgrade grafis tahap 3 (belum di-commit)
+
+Tiga bangunan dibuat penuh (`src/game/kampung/hero.ts`): rumah semen abu-abu, rumah dua lantai salem, dan deretan
+lapau, dengan dinding berbukaan, rangka atap, dan seng bergelombang. Pohon dekat pemain memakai batang bercabang dan
+daun terpisah (`trees.ts`); jauh tetap tajuk kartu. Evaluasi aset luar: [ASET_3D.md](ASET_3D.md).
+
+FPS (median tiga kali, build produksi, tanpa batas frame): dekat masjid 136 / 86 / 51, Kelok Bambu 204 / 88 / 54
+(Rendah / Sedang / Tinggi). Tinggi belum mencapai 60. Menggantikan angka tahap 2.

@@ -22,11 +22,17 @@ pernah dilakukan.
 
 Fokus: **Kelereng** game utama, **Parok-Parok** game kedua.
 
+### Grafik
+
+- Sementara: di kampung, dan bila pengguna memilih TINGGI, kualitas tidak pernah diturunkan otomatis (hanya peringatan di console). OTOMATIS di Kelereng dan Parok-Parok tetap seperti semula.
+
+- Masuk kampung: layar loading bertahap menutupi dunia sampai lengkap (`store/villageLoad.ts`, `VillageLoading.tsx`); semua shader dikompilasi di baliknya; susunan kampung disimpan selama halaman terbuka. Kode kampung tetap baru diunduh setelah permainannya dipilih.
+
 ### Menu dan navigasi
 
-- Menu utama: MAIN GAME, Hall of Fame, Karakter, Pengaturan, Tentang & Credits, bar akun, "Dibuat oleh: Muhammad Irsyad".
+- Menu utama (gaya launcher): hero besar PETUALANGAN GUGUAK TINGGI dengan tombol MULAI BERMAIN, lalu GAME LAINNYA (Kelereng, Parok-Parok, Segera Hadir) sebagai kartu kecil, lalu Hall of Fame, Karakter, Pengaturan, Tentang & Credits, bar akun, "Dibuat oleh: Muhammad Irsyad".
 - Di menu utama, kampung 3D bisa diputar dengan drag atau swipe mendatar.
-- MAIN GAME → Pilih Permainan: KELERENG, PAROK-PAROK, GAME LAINNYA (Coming Soon).
+- Tombol kembali dari game ("Pilih Permainan") membuka halaman yang sama.
 - Saklar di `src/config/features.ts`: `otherGames: false` (Petak Umpet dan lainnya) dan `onlineVs: false` (room online).
   Kodenya tetap ada.
 
@@ -68,7 +74,7 @@ bedug. **Tidak ada background music.**
 - Kampung Minangkabau prosedural: rumah gadang bergonjong, rangkiang, sawah, pegunungan, papan **LAPAU** dan
   **SD TANAH LAPANG**; arena Lapau berpapan **LAPAU OMDE**.
 - Langit, awan, layangan, ayam, penonton. Kepadatan dan bayangan mengikuti preset grafik.
-- Semua model dan tekstur dibuat lewat kode. Satu-satunya gambar: `public/games/*.jpg` untuk kartu pilih permainan.
+- Semua model dan tekstur dibuat lewat kode. Satu-satunya gambar: `public/games/*.jpg` untuk halaman utama (`kampung-hero.jpg` adalah render dari game sendiri).
 
 ### Teknologi
 
