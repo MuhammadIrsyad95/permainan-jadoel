@@ -4,14 +4,15 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { QualityLevel } from "@/config/quality";
 import { controls } from "@/game/controls/controlState";
+import { useGame } from "@/store/game";
 import { useSettings } from "@/store/settings";
 
 const LEVELS: QualityLevel[] = ["low", "medium", "high"];
 const WINDOW_SECONDS = 2.5;
 
-/** Measures frame rate and, in AUTO mode, steps the quality down or up. */
+/** Measures frame rate and, in AUTO mode, steps the quality down or up. The village and a chosen High are only warned about. */
 export function PerformanceGovernor() {
-  const sample = useRef({ time: 0, frames: 0, warmup: 3, good: 0, lowered: false });
+  const sample = useRef({ time: 0, frames: 0, warmup: 3, good: 0, lowered: false, warned: false });
 
   useFrame((_, delta) => {
     const s = sample.current;
@@ -31,6 +32,15 @@ export function PerformanceGovernor() {
     s.frames = 0;
 
     const { quality, autoLevel, set } = useSettings.getState();
+    // For now the look never changes by itself in the village, nor when High was chosen.
+    if (quality === "high" || useGame.getState().screen === "kampung") {
+      s.good = 0;
+      if (fps < 40 && !s.warned) {
+        s.warned = true;
+        console.warn(`[grafis] FPS rendah (${controls.fps}). Kualitas tidak diturunkan otomatis.`);
+      }
+      return;
+    }
     if (quality !== "auto") return;
     const index = LEVELS.indexOf(autoLevel);
     if (fps < 40 && index > 0) {

@@ -14,11 +14,16 @@ import { BENCH, LAPAU, MOSQUE, PLAZA } from "@/shared/kampung/places";
 import { drive, MOTORED, VEHICLES, type Motored, type VehicleKind } from "@/shared/kampung/vehicles";
 import { route } from "@/shared/kampung/route";
 import { deckY, groundY, nearestOn } from "@/shared/kampung/terrain";
-import { blocksView, inSawah, inGang, move, onRoad, PONDS, resolve, underCanopy, walkable, zoneOf, type Zone } from "@/shared/kampung/world";
+import { blocksView, CHUNK, inSawah, inGang, move, onRoad, PONDS, resolve, underCanopy, walkable, zoneOf, type Zone } from "@/shared/kampung/world";
 import { kampungView as view, useKampung, type Near } from "@/store/kampung";
+import { QUALITY_PRESETS } from "@/config/quality";
 import { useQualityLevel, useSettings } from "@/store/settings";
+import { villageShown } from "@/store/villageLoad";
 import { strike } from "./actors";
-import { leafTexture, Sky, surface, type Surface } from "./atmosphere";
+import { leafTexture, Sky, SUN_WAY, sway, surface, type Surface } from "./atmosphere";
+import { Drift, Finish, Water } from "./effects";
+import { HeroHouses } from "./HeroHouses";
+import { nearPlants } from "./trees";
 import { landmarks } from "./landmarks";
 import { Targets } from "./targets";
 import { KINDS, layout, type Kind } from "./layout";
@@ -34,9 +39,9 @@ const DOG_SPEED = 5;
 /** Faster against a bicycle, or there is no chase. */
 const DOG_SPRINT = 7.6;
 /** Warm evening haze, to go with the sky. */
-const HAZE = new THREE.Color("#efc9a4");
+const HAZE = new THREE.Color("#dcc7ad");
 /** The low western sun, as seen from the player. */
-const SUN = new THREE.Vector3(-30, 24, 12);
+const SUN = new THREE.Vector3(...SUN_WAY);
 /** Back here if the dog catches up. */
 const CHECKPOINT = onRoad(70, 58);
 /** Roofs are seen from below as well; everything else is closed. */
@@ -44,10 +49,30 @@ const TWO_SIDED: Kind[] = ["house"];
 /** Which surface each kind of piece wears; the rest are only speckled. */
 const WEARS: Partial<Record<Kind, Exclude<Surface, "grit">>> = { wall: "plaster", plank: "boards", roof: "sheet", roofOld: "sheet", gable: "sheet" };
 const LEAFY: Kind[] = ["leaves", "tufts", "bush"];
-const SHADOWED: Kind[] = ["wall", "plank", "roof", "roofOld", "gable", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "pole", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry"];
+const SHADOWED: Kind[] = ["wall", "plank", "roof", "roofOld", "gable", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "pole", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "crownA", "crownB", "thicket"];
 /** Small fittings, drawn only up close. */
+/** Full trees, drawn only in the squares right around the player. */
+const GROWN: Kind[] = ["crownA", "crownB", "thicket"];
+/** What they stand in for. */
+const CARDED: Kind[] = ["tree", "fruit", "leaves", "bamboo", "tufts"];
+const DETAIL = 34;
 const FITTINGS: Kind[] = ["door", "window", "shutter", "fence", "steps", "laundry", "pot", "drum", "signboard", "cart", "scooter"];
 const TRIMMINGS: Kind[] = ["gutter", "pipe", "rice", "grass", "bush"];
+
+/** Made once a visit to the page and kept: coming back to the village does not work it out again. */
+const kept = <T,>(make: () => T) => {
+  let made: T | undefined;
+  return () => (made ??= make());
+};
+const villageLayout = kept(layout);
+const villageScenery = kept(scenery);
+const villageLandmarks = kept(landmarks);
+/** The heavy sums, done by the loader before the scene is put up. */
+export function prepareVillage() {
+  villageLayout();
+  villageScenery();
+  villageLandmarks();
+}
 
 type Mode = "idle" | "move" | "ride" | "drive" | "sit" | "air";
 type Motion = { current: { mode: Mode; speed: number; fight: Fighter } };
@@ -135,9 +160,13 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
 /** Warm sky light and a low sun whose shadows follow the player. */
 function Evening({ shadows, size }: { shadows: boolean; size: number }) {
   const sun = useRef<THREE.DirectionalLight>(null);
+  const beat = useRef(0);
   useFrame(() => {
     const light = sun.current;
     if (!light) return;
+    light.shadow.autoUpdate = false;
+    if (beat.current++ % (size > 1024 ? 2 : 3)) return;
+    light.shadow.needsUpdate = true;
     const y = groundY(view.x, view.z);
     light.position.set(view.x + SUN.x, y + SUN.y, view.z + SUN.z);
     light.target.position.set(view.x, y, view.z);
@@ -145,23 +174,24 @@ function Evening({ shadows, size }: { shadows: boolean; size: number }) {
   });
   return (
     <>
-      <hemisphereLight args={["#fff2e4", "#b0a47c", 2.25]} />
+      {/* Cool light from the sky against a warm low sun, so shaded sides and shadows read. */}
+      <hemisphereLight args={["#e2e4ee", "#94805a", 2.35]} />
       <directionalLight
         ref={sun}
         key={`${shadows}${size}`}
-        intensity={2.35}
-        color="#ffc88a"
-        shadow-radius={4}
+        intensity={2.7}
+        color="#ffbf7a"
+        shadow-radius={2.5}
         castShadow={shadows}
         shadow-mapSize={[size, size]}
-        shadow-camera-left={-34}
-        shadow-camera-right={34}
-        shadow-camera-top={34}
-        shadow-camera-bottom={-34}
+        shadow-camera-left={-42}
+        shadow-camera-right={42}
+        shadow-camera-top={42}
+        shadow-camera-bottom={-42}
         shadow-camera-near={1}
         shadow-camera-far={110}
-        shadow-bias={-0.0006}
-        shadow-normalBias={0.05}
+        shadow-bias={-0.0015}
+        shadow-normalBias={0.22}
       />
     </>
   );
@@ -215,17 +245,32 @@ export default function KampungScene() {
     return { ...own, outfit: (ware(worn.outfit) as CharacterLook["outfit"]) ?? own.outfit, hat: (ware(worn.hat) as CharacterLook["hat"]) ?? own.hat };
   }, [own, worn]);
 
+  // Follows the setting, so choosing High part-way through brings all of it back.
+  const pbr = quality === "high";
   const assets = useMemo(() => {
     const unit = unitPieces();
+    const plants = nearPlants();
+    unit.bush.dispose();
+    /** Roughness and metal on capable devices, plain diffuse on weak ones. */
+    const solid = (roughness: number, metalness = 0, side: THREE.Side = THREE.FrontSide) =>
+      pbr
+        ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side, roughness, metalness })
+        : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side });
     return {
       ...unit,
+      bush: plants.bush,
+      crownA: plants.crownA,
+      crownB: plants.crownB,
+      thicket: plants.clump,
+      leafage: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: "#0d1505" }),
+      glass: pbr ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.12, metalness: 0.5 }) : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
       scooter: motorGeometry(),
-      plaster: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-      boards: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-      sheet: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }),
-      foliage: ((map) => new THREE.MeshLambertMaterial({ map, color: "#7fa84a", vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }))(leafTexture()),
-      marks: landmarks(),
-      view: scenery(),
+      plaster: solid(0.9),
+      boards: solid(0.76),
+      sheet: solid(0.48, 0.3, THREE.DoubleSide),
+      foliage: ((map) => new THREE.MeshLambertMaterial({ map, color: "#9cc45c", vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }))(leafTexture()),
+      marks: villageLandmarks(),
+      view: villageScenery(),
       dog: dogGeometry(),
       bike: bikeGeometry(),
       // Drivable ones have their wheels apart, so they can turn.
@@ -240,20 +285,24 @@ export default function KampungScene() {
       ghostMaterial: new THREE.MeshBasicMaterial({ color: "#ffe2a0", depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false }),
       patchMaterial: new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.25, depthWrite: false }),
     };
-  }, []);
+  }, [pbr]);
   useEffect(() => {
     const on = quality !== "low";
-    surface(assets.material, "grit", on);
-    surface(assets.roofMaterial, "grit", on);
-    for (const kind of ["plaster", "boards", "sheet"] as const) surface(assets[kind], kind, on);
+    sway(assets.foliage, on);
+    sway(assets.leafage, on);
+    // Relief on the ground covers most of the screen, so only High pays for it.
+    const full = quality === "high";
+    surface(assets.material, "grit", on, false);
+    surface(assets.roofMaterial, "grit", on, false);
+    for (const kind of ["plaster", "boards", "sheet"] as const) surface(assets[kind], kind, on, full);
   }, [assets, quality]);
-  const world = useMemo(() => layout(), []);
+  const world = useMemo(() => villageLayout(), []);
   const pools = useMemo(() => {
     const total = (kind: Kind) => world.reduce((sum, c) => sum + c.packed[kind].count, 0);
     return Object.fromEntries(
       KINDS.map((kind) => {
         const worn = WEARS[kind];
-        const mesh = pool(assets[kind], LEAFY.includes(kind) ? assets.foliage : worn ? assets[worn] : TWO_SIDED.includes(kind) ? assets.roofMaterial : assets.material, total(kind));
+        const mesh = pool(assets[kind], GROWN.includes(kind) || kind === "bush" ? assets.leafage : LEAFY.includes(kind) ? assets.foliage : worn ? assets[worn] : TWO_SIDED.includes(kind) ? assets.roofMaterial : assets.material, total(kind));
         mesh.castShadow = SHADOWED.includes(kind);
         mesh.receiveShadow = kind === "wall" || kind === "plank" || kind === "porch" || kind === "terrace";
         return [kind, mesh];
@@ -289,9 +338,9 @@ export default function KampungScene() {
     () => () => {
       const a = assets;
       KINDS.forEach((kind) => a[kind].dispose());
-      [a.material, a.roofMaterial, a.dog, a.bike, a.motor, a.matic, a.mobil, ...Object.values(a.wheels), a.horizonMaterial, a.patch, a.patchMaterial, a.ghost, a.ghostMaterial, ...a.view.land, a.view.fixtures, a.view.horizon].forEach((x) => x.dispose());
+      [a.material, a.roofMaterial, a.dog, a.bike, a.motor, a.matic, a.mobil, ...Object.values(a.wheels), a.horizonMaterial, a.patch, a.patchMaterial, a.ghost, a.ghostMaterial, ...a.view.land, a.view.fixtures, a.view.water, a.view.horizon].forEach((x) => x.dispose());
       a.marks.meshes.forEach((m) => m.geometry.dispose());
-      [a.plaster, a.boards, a.sheet, a.foliage, a.foliage.map!].forEach((x) => x.dispose());
+      [a.plaster, a.boards, a.sheet, a.glass, a.leafage, a.foliage, a.foliage.map!].forEach((x) => x.dispose());
     },
     [assets],
   );
@@ -373,6 +422,13 @@ export default function KampungScene() {
     };
   }, []);
 
+  // Past this the village's extra pixels cost far more than they show. The other games keep their own.
+  const setDpr = useThree((s) => s.setDpr);
+  useEffect(() => {
+    const full = Math.min(window.devicePixelRatio, QUALITY_PRESETS[quality].dpr);
+    setDpr(Math.min(full, 1.25));
+    return () => setDpr(full);
+  }, [quality, setDpr]);
   // The village is far bigger than the other games' grounds.
   const get = useThree((s) => s.get);
   useEffect(() => {
@@ -385,13 +441,34 @@ export default function KampungScene() {
     lens.updateProjectionMatrix();
     return () => {
       if (fog) Object.assign(fog, { near: before.near, far: before.far });
+      scene.environmentIntensity = 1;
       Object.assign(lens, { far: before.clip });
       lens.updateProjectionMatrix();
     };
   }, [get]);
 
+  // Every shader is handed to the driver at once, behind the loading cover, so it can build them side by side and
+  // nothing stalls the first time it comes into view.
+  useEffect(() => {
+    const { gl, scene, camera } = get();
+    // Asking after errors makes the page wait for each program in turn.
+    gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
+    // High draws into a half-float picture first, which needs its own versions of the programs.
+    const target = quality === "high" ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
+    gl.setRenderTarget(target);
+    gl.compile(scene, camera);
+    gl.setRenderTarget(null);
+    target?.dispose();
+    return () => {
+      gl.debug.checkShaderErrors = true;
+    };
+  }, [assets, pools, quality, get]);
+  const drawn = useRef(0);
+
   useFrame((state, raw) => {
     if (!ready) return;
+    // A few whole frames on the screen before the cover comes off.
+    if (drawn.current < 8 && ++drawn.current === 8) villageShown();
     const delta = Math.min(raw, 0.05);
     const store = useKampung.getState();
     const held = keys.current;
@@ -732,6 +809,8 @@ export default function KampungScene() {
       lens.position.set(x, groundY(x, z) + 2.5, z);
       lens.lookAt(x + Math.sin(h) * 10, groundY(x, z) + 2.5 + Math.tan(p) * 10, z - Math.cos(h) * 10);
     }
+    // The sky picture made for the marbles is far too strong for these walls.
+    state.scene.environmentIntensity = 0.2;
     state.scene.fog?.color.copy(HAZE);
     if (state.scene.background instanceof THREE.Color) state.scene.background.copy(HAZE);
     // The view widens with speed.
@@ -750,16 +829,21 @@ export default function KampungScene() {
       // Squares just behind stay in, so their shadows do not pop.
       const close = Math.hypot(square.sphere.center.x - view.x, square.sphere.center.z - view.z) < 55;
       const zone: Zone | null = close || frustum.current.intersectsSphere(square.sphere) ? (zones.current[square.key] ?? "far") : null;
-      signature += zone ? zone[0] : "-";
-      return zone;
+      const [i, j] = square.key.split(",").map(Number);
+      const grown = quality !== "low" && zone !== null && Math.hypot(Math.max(i * CHUNK - view.x, 0, view.x - (i + 1) * CHUNK), Math.max(j * CHUNK - view.z, 0, view.z - (j + 1) * CHUNK)) < DETAIL;
+      signature += zone ? (grown ? "g" : zone[0]) : "-";
+      return zone && { zone, grown };
     });
     if (signature !== shown.current) {
       shown.current = signature;
       const low = quality === "low";
       for (const kind of KINDS) {
         const wanted = world.filter((_, i) => {
-          const zone = seen[i];
-          if (!zone) return false;
+          const at = seen[i];
+          if (!at) return false;
+          const { zone, grown } = at;
+          if (GROWN.includes(kind)) return grown;
+          if (grown && CARDED.includes(kind)) return false;
           if (kind === "house") return zone === "far";
           if (FITTINGS.includes(kind)) return zone === "near";
           if (TRIMMINGS.includes(kind)) return zone === "near" && !low;
@@ -775,7 +859,11 @@ export default function KampungScene() {
   return (
     <group>
       <Sky haze={HAZE} />
-      <Evening shadows={shadows} size={quality === "high" ? 2048 : 1024} />
+      <Water geometry={assets.view.water} />
+      <HeroHouses materials={{ plaster: assets.plaster, sheet: assets.sheet, wood: assets.boards, glass: assets.glass }} />
+      {quality !== "low" && <Drift count={quality === "high" ? 520 : 220} />}
+      {quality === "high" && <Finish />}
+      <Evening shadows={shadows} size={quality === "high" ? 1536 : 1024} />
       {assets.view.land.map((geometry, i) => (
         <mesh key={i} geometry={geometry} material={assets.material} receiveShadow />
       ))}

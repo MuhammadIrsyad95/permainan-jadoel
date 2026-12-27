@@ -8,6 +8,7 @@ import { FpsCounter, Hud } from "@/components/screens/Hud";
 import { AboutScreen, SettingsScreen } from "@/components/screens/InfoScreens";
 import { LoadingScreen } from "@/components/screens/LoadingScreen";
 import { MainMenu } from "@/components/screens/MainMenu";
+import { VillageLoading } from "@/components/screens/VillageLoading";
 import { MatchSetup } from "@/components/screens/MatchSetup";
 import { OnlineLobby, WaitingRoom } from "@/components/screens/OnlineLobby";
 import { PetakHud } from "@/components/screens/PetakHud";
@@ -20,7 +21,6 @@ import { HelpModal } from "@/components/screens/Help";
 import { ModeScreen } from "@/components/screens/ModeScreen";
 import { PauseMenu, RotateHint } from "@/components/screens/Overlays";
 import { Tutorial } from "@/components/screens/Tutorial";
-import { GamePicker } from "@/components/screens/GamePicker";
 import { SelectGame } from "@/components/screens/SelectGame";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { detectQuality } from "@/hooks/useDevice";
@@ -34,6 +34,7 @@ import { netData, useOnline } from "@/store/online";
 import { useGame } from "@/store/game";
 import { useProgress } from "@/store/progress";
 import { useSettings } from "@/store/settings";
+import { useVillageLoad } from "@/store/villageLoad";
 
 // Three.js needs the browser, and is split into its own chunk.
 const Stage = dynamic(() => import("@/game/scenes/Stage"), { ssr: false });
@@ -55,7 +56,9 @@ export function GameShell() {
   const [ready, setReady] = useState(false);
   // The way back to the village is only ever offered to someone who has been there.
   const [beenToVillage, setBeenToVillage] = useState(false);
-  if (screen === "kampung" && !beenToVillage) setBeenToVillage(true);
+  // The village's own screens are fetched once its world stands, behind the loading cover.
+  const villageReady = useVillageLoad((s) => s.done);
+  if (screen === "kampung" && villageReady && !beenToVillage) setBeenToVillage(true);
   const onReady = useCallback(() => setReady(true), []);
   useKeyboard();
 
@@ -102,7 +105,8 @@ export function GameShell() {
 
       {ready && (
         <>
-          {screen === "menu" && <MainMenu />}
+          {/* The games' own back buttons lead to this same first page. */}
+          {(screen === "menu" || (screen === "select" && !FEATURES.otherGames)) && <MainMenu />}
           {screen === "menu" && needsNickname && <NicknamePrompt />}
           {screen === "profile" && <ProfileScreen />}
           {screen === "leaderboard" && <LeaderboardScreen />}
@@ -110,7 +114,7 @@ export function GameShell() {
           {screen === "challenge" && <ChallengeScreen />}
           {screen === "adventure" && <AdventureScreen />}
           {screen === "hall" && <HallScreen />}
-          {screen === "select" && (FEATURES.otherGames ? <SelectGame /> : <GamePicker />)}
+          {screen === "select" && FEATURES.otherGames && <SelectGame />}
           {screen === "character" && <CharacterScreen />}
           {screen === "settings" && <SettingsScreen />}
           {screen === "about" && <AboutScreen />}
@@ -119,7 +123,12 @@ export function GameShell() {
           {screen === "room" && <WaitingRoom />}
           {screen === "petak" && <PetakHud />}
           {screen === "parok" && <ParokScreen />}
-          {screen === "kampung" && <KampungScreen />}
+          {screen === "kampung" && (
+            <>
+              {villageReady && <KampungScreen />}
+              <VillageLoading />
+            </>
+          )}
           {screen === "game" && (
             <>
               <Hud />

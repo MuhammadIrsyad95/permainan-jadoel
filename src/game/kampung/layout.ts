@@ -8,7 +8,7 @@ import { deckY, groundY, KELOK } from "@/shared/kampung/terrain";
 import { BAMBOO, CHUNK, chunkKey, insideSolid, roadDistance, SAWAH, TREES, walkable } from "@/shared/kampung/world";
 import { pack, type Piece } from "./pool";
 
-export const KINDS = ["wall", "plank", "roof", "roofOld", "gable", "door", "window", "shutter", "gutter", "pipe", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "rice", "grass", "bush", "pole", "cable", "pot", "drum", "signboard", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "house"] as const;
+export const KINDS = ["wall", "plank", "roof", "roofOld", "gable", "door", "window", "shutter", "gutter", "pipe", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "rice", "grass", "bush", "pole", "cable", "pot", "drum", "signboard", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "house", "crownA", "crownB", "thicket"] as const;
 export type Kind = (typeof KINDS)[number];
 
 const WALLS = ["#f3f0e7", "#f3f0e7", "#efe6cf", "#efe6cf", "#e4d0ac", "#cadbcb", "#a9c8c2", "#e8c8c0", "#e9d9a0", "#b9b4a9", "#bfd0da"];
@@ -81,6 +81,8 @@ export function layout() {
     // Modelled from observation elsewhere: only its sheet roof is laid here.
     const seen = OBSERVED[building];
     if (seen) {
+      // The ones built in full bring their own roof and distant form.
+      if (seen.hero) continue;
       const long = w >= d;
       const covering = piece(x, base + seen.height + 0.04, z, long ? turn : turn + Math.PI / 2, (long ? w : d) + 0.5, seen.rise, (long ? d : w) + 0.5, seen.roof);
       chunk.gable.push(covering);
@@ -267,10 +269,30 @@ export function layout() {
     }
   }
 
+  const meadow = seeded(41);
+  for (const [width, points] of ROADS) {
+    for (let i = 1; i < points.length; i++) {
+      const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (!length) continue;
+      const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+      for (let t = 0; t < length; t += 0.9) {
+        const side = meadow() < 0.5 ? -1 : 1;
+        const off = width / 2 + 0.8 + meadow() * meadow() * 12;
+        const [x, z] = [ax + ux * t - uz * off * side, az + uz * t + ux * off * side];
+        const size = 0.7 + meadow() * 1.1;
+        if (onOpenGround(x, z) && !insideSolid(x, z, 0.4) && roadDistance(x, z).d > width / 2 + 0.5) of(x, z).grass.push(piece(x, groundY(x, z) - 0.03, z, meadow() * 6, size, size, size, "#ffffff"));
+      }
+    }
+  }
+
   // Leaves sit exactly where their trunks do.
   for (const c of chunks.values()) {
     c.leaves = [...c.tree, ...c.fruit];
     c.tufts = c.bamboo;
+    // The same spots again, for the grown trees that stand in close by.
+    for (const tree of [...c.tree, ...c.fruit]) (Math.abs(Math.round(tree.matrix.elements[12] * 7)) % 5 < 3 ? c.crownA : c.crownB).push(tree);
+    c.thicket = c.bamboo;
   }
 
   return [...chunks].map(([key, c]) => {

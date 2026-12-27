@@ -346,7 +346,7 @@ export function landmarks() {
 
   for (const block of FITTED.blocks) {
     const info = OBSERVED[block.building];
-    if (info) place("pusat", facingCompass(block.rect, info.front), (b, w, d) => observed(b, info, w, d));
+    if (info && !info.hero) place("pusat", facingCompass(block.rect, info.front), (b, w, d) => observed(b, info, w, d));
   }
   // The walk between the mosque and the turquoise house: paving squares and a diamond rail.
   place("masjid", MOSQUE, (b, w, d) => {

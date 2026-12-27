@@ -15,12 +15,13 @@ import { StageView } from "@/game/environment/StageView";
 import { stageOf } from "@/shared/kelereng/setup";
 import { useGame } from "@/store/game";
 import { useQualityLevel, useSettings } from "@/store/settings";
+import { loadVillage } from "@/store/villageLoad";
 import { PerformanceGovernor } from "./PerformanceGovernor";
 
 const KelerengScene = lazy(() => import("./KelerengScene"));
 const OnlineKelerengScene = lazy(() => import("./OnlineKelerengScene"));
 const PetakScene = lazy(() => import("./PetakScene"));
-const KampungScene = lazy(() => import("@/game/kampung/KampungScene"));
+const KampungScene = lazy(loadVillage);
 const ParokScene = lazy(() => import("@/game/parok/ParokScene"));
 
 /** Golden hour: warm, but bright enough to read every marble. */

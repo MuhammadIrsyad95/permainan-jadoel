@@ -107,18 +107,29 @@ export function resolve(x: number, z: number, radius: number): Point {
 }
 
 export function roadDistance(x: number, z: number): { d: number; x: number; z: number } {
-  let best = { d: Infinity, x, z };
+  // Squared distances and no objects made on the way: laying out the village asks this very often.
+  let best = Infinity;
+  let bx = x;
+  let bz = z;
   for (const [, points] of ROADS) {
     for (let i = 1; i < points.length; i++) {
-      const [ax, az] = points[i - 1];
+      const ax = points[i - 1][0];
+      const az = points[i - 1][1];
       const ex = points[i][0] - ax;
       const ez = points[i][1] - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
-      const d = Math.hypot(ax + ex * t - x, az + ez * t - z);
-      if (d < best.d) best = { d, x: ax + ex * t, z: az + ez * t };
+      let t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1);
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = ax + ex * t;
+      const pz = az + ez * t;
+      const d = (px - x) * (px - x) + (pz - z) * (pz - z);
+      if (d < best) {
+        best = d;
+        bx = px;
+        bz = pz;
+      }
     }
   }
-  return best;
+  return { d: Math.sqrt(best), x: bx, z: bz };
 }
 
 /** Whether a point is in a lane too narrow for a car, and on no wider road. */

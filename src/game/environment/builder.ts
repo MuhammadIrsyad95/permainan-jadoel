@@ -91,7 +91,15 @@ export class Builder {
     this.add(geometry, color, transform);
   }
 
+  /** Loose triangles, nine numbers each. */
+  mesh(triangles: number[][], color: string, transform: Transform = {}) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(triangles.flat(), 3));
+    this.add(geometry, color, transform);
+  }
+
   build(): THREE.BufferGeometry {
+    if (!this.parts.length) return new THREE.BufferGeometry();
     const merged = mergeGeometries(this.parts, false);
     this.parts.forEach((part) => part.dispose());
     this.parts = [];

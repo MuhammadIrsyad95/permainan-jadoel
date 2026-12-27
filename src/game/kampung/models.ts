@@ -43,20 +43,25 @@ function corrugated(ridge: number, rust = 0) {
     [corners[3], corners[0], left, left],
   ];
   faces.forEach(([a, b, c, d], k) => {
-    const n = k < 2 ? 14 : 5;
+    const n = k < 2 ? 12 : 5;
     for (let i = 0; i < n; i++) {
       // Two courses of sheets up each face.
       for (const [from, to] of [[0, 0.52], [0.52, 1]]) {
         const shade = (i % 2 ? 1 : 0.86) * (k % 2 ? 0.93 : 1) * (from ? 0.97 : 1.03);
         const old = random() < rust ? [shade * 0.82, shade * 0.66, shade * 0.55] : flat(shade);
-        const at = (u: number, up: number) => mix(mix(a, b, u), mix(c, d, u), up);
-        quad(old, at(i / n, from), at((i + 1) / n, from), at((i + 1) / n, to), at(i / n, to));
+        const at = (u: number, up: number, lift = 0) => {
+          const p = mix(mix(a, b, u), mix(c, d, u), up);
+          return [p[0], p[1] + lift, p[2]];
+        };
+        const [u0, um, u1] = [i / n, (i + 0.5) / n, (i + 1) / n];
+        quad(old, at(u0, from), at(um, from, 0.028), at(um, to, 0.028), at(u0, to));
+        quad(old.map((v) => v * 0.88), at(um, from, 0.028), at(u1, from), at(u1, to), at(um, to, 0.028));
       }
     }
   });
-  const drop = -0.085;
+  const drop = -0.11;
   const low = corners.map(([x, , z]) => [x, drop, z]);
-  for (let i = 0; i < 4; i++) quad(flat(0.62), low[i], low[(i + 1) % 4], corners[(i + 1) % 4], corners[i]);
+  for (let i = 0; i < 4; i++) quad(flat(0.42), low[i], low[(i + 1) % 4], corners[(i + 1) % 4], corners[i]);
   quad(flat(0.5), low[0], low[3], low[2], low[1]);
   // Capping along the ridge and down the hips.
   const cap = (from: number[], to: number[]) => {
@@ -147,7 +152,6 @@ function panelled(across: number, rows: number, spread: number, joints: boolean)
 }
 
 const FRAME = "#f3eee0";
-const GLASS = "#4d6a76";
 const TIMBER = "#7a4f30";
 
 /** White pieces tinted per instance: walls and roofs one unit in size, fittings at their real size. */
@@ -162,19 +166,27 @@ export function unitPieces() {
   const door = merged((b) => {
     b.box([1.14, 2.22, 0.06], FRAME, { p: [0, 1.11, 0.01] });
     b.box([0.92, 2.08, 0.05], TIMBER, { p: [0, 1.04, 0.04] });
+    for (const x of [-0.53, 0.53]) b.box([0.12, 2.26, 0.16], FRAME, { p: [x, 1.13, 0.08] });
+    b.box([1.18, 0.12, 0.16], FRAME, { p: [0, 2.2, 0.08] });
+    b.box([1.5, 0.07, 0.42], "#8f897d", { p: [0, 2.36, 0.19], r: [0.16, 0, 0] });
     for (const y of [0.55, 1.5]) b.box([0.62, 0.66, 0.03], "#64401f", { p: [0, y, 0.065] });
     b.box([0.05, 0.14, 0.06], "#c9b26a", { p: [0.32, 1.05, 0.09] });
     b.box([1.5, 0.16, 0.42], "#a99e8c", { p: [0, 0.02, 0.2] });
     for (let i = 0; i < 4; i++) b.box([0.2, 0.2, 0.04], "#4a3a28", { p: [-0.36 + i * 0.24, 2.4, 0.02] });
   });
   const window = merged((b) => {
-    b.box([1.18, 1.24, 0.05], FRAME, { p: [0, 1.52, 0.01] });
-    b.box([1, 1.06, 0.04], GLASS, { p: [0, 1.52, 0.03] });
-    b.box([0.07, 1.06, 0.03], FRAME, { p: [0, 1.52, 0.06] });
-    b.box([1, 0.06, 0.03], FRAME, { p: [0, 1.72, 0.06] });
-    b.box([1.34, 0.08, 0.16], "#9b9180", { p: [0, 0.88, 0.07] });
-    b.box([1.3, 0.09, 0.14], "#d8d0bd", { p: [0, 2.2, 0.06] });
-    for (let i = 0; i < 3; i++) b.box([0.22, 0.14, 0.03], "#4a3a28", { p: [-0.3 + i * 0.3, 2.42, 0.01] });
+    b.box([1, 1.06, 0.02], "#2c3f48", { p: [0, 1.52, 0.012] });
+    // A frame standing proud, two casements and the bars across them.
+    for (const x of [-0.55, 0.55]) b.box([0.11, 1.28, 0.14], FRAME, { p: [x, 1.52, 0.07] });
+    for (const y of [0.94, 2.1]) b.box([1.21, 0.11, 0.14], FRAME, { p: [0, y, 0.07] });
+    b.box([0.09, 1.06, 0.07], FRAME, { p: [0, 1.52, 0.055] });
+    b.box([1, 0.06, 0.05], FRAME, { p: [0, 1.78, 0.05] });
+    for (const x of [-0.3, -0.15, 0.15, 0.3]) b.box([0.018, 1.06, 0.018], "#55595c", { p: [x, 1.52, 0.11] });
+    b.box([1.42, 0.09, 0.24], "#a8a091", { p: [0, 0.84, 0.11] });
+    b.box([1.5, 0.07, 0.36], "#8f897d", { p: [0, 2.24, 0.16], r: [0.18, 0, 0] });
+    // Vent slats over the window.
+    b.box([0.92, 0.26, 0.03], "#3c3228", { p: [0, 2.46, 0.015] });
+    for (let i = 0; i < 2; i++) b.box([0.96, 0.04, 0.08], FRAME, { p: [0, 2.4 + i * 0.12, 0.04], r: [0.5, 0, 0] });
   });
   // Timber shutters, for the board houses.
   const shutter = merged((b) => {
@@ -485,8 +497,7 @@ function fixtures() {
   const shoulders = ribbon(ROADS.map(([w, p]) => [w + 0.9, p, "#9b9484"] as const), 0.07);
   const roads = ribbon(ROADS.map(([w, p]) => [w, p, w > 3 ? "#767069" : "#b39a72"] as const), 0.12);
   const worn = ribbon(ROADS.map(([w, p]) => [w * 0.45, p, w > 3 ? "#847d75" : "#c1a87e"] as const), 0.14);
-  const river = ribbon(RIVER.map((p) => [18, p, "#5b9fc4"] as const), 0.6, GORGE_FLOOR);
-  const foam = ribbon(RIVER.map((p) => [6, p, "#86bdd6"] as const), 0.75, GORGE_FLOOR);
+  const river = ribbon(RIVER.map((p) => [18, p, "#ffffff"] as const), 0.7, GORGE_FLOOR);
   const r = seeded(5);
   const fields = sheets(
     SAWAH.map((p) => ({ ...p, color: r() < 0.35 ? "#8fb0a0" : r() < 0.6 ? "#a8c24f" : "#d0bc4e" })),
@@ -496,7 +507,7 @@ function fixtures() {
     SAWAH.map(({ x, z, w, d }) => [0.7, [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2], [x - w / 2, z - d / 2]], "#8a6a45"] as const),
     0.16,
   );
-  const ponds = sheets(PONDS.map((p) => ({ ...p, color: "#4f8f9e" })), 0.1);
+  const ponds = sheets(PONDS.map((p) => ({ ...p, color: "#ffffff" })), 0.12);
   const banks = sheets(PONDS.map((p) => ({ ...p, w: p.w + 1.6, d: p.d + 1.6, color: "#8a7a5a" })), 0.05);
   const [mx, mz, mw, md, mt] = MOSQUE;
   const yards = [
@@ -556,10 +567,13 @@ function fixtures() {
     }
   }
   const ditches = ribbon(ditch, 0.11);
-  const parts = [shoulders, roads, worn, pavedRoads, ditches, river, foam, fields, dikes, banks, ponds, ...yards, walls];
+  const parts = [shoulders, roads, worn, pavedRoads, ditches, fields, dikes, banks, ...yards, walls];
   const all = mergeGeometries(parts, false);
   parts.forEach((part) => part.dispose());
-  return all;
+  const water = mergeGeometries([river, ponds], false);
+  river.dispose();
+  ponds.dispose();
+  return { all, water };
 }
 
 /** Evening sky, the sun low in the west, the two volcanoes and the far hills. Drawn around the camera. */
@@ -608,7 +622,8 @@ function horizon() {
 }
 
 export function scenery() {
-  return { land: land(), fixtures: fixtures(), horizon: horizon() };
+  const { all, water } = fixtures();
+  return { land: land(), fixtures: all, water, horizon: horizon() };
 }
 
 export function dogGeometry() {

@@ -77,8 +77,32 @@ export function inGorge(x: number, z: number) {
   return inside;
 }
 
+/** The same distance as nearestOn(), without the point: the land asks this hundreds of thousands of times. */
+export function lineGap(line: readonly Point[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const ax = line[i - 1][0];
+    const az = line[i - 1][1];
+    const ex = line[i][0] - ax;
+    const ez = line[i][1] - az;
+    let t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = ax + ex * t - x;
+    const dz = az + ez * t - z;
+    const d = dx * dx + dz * dz;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+
+/** Every building that keeps the ground level, with how far round it that reaches. */
+const LEVEL = BUILDINGS.filter((b) => b[0] > -300).map((b) => [b[0], b[1], Math.hypot(b[2], b[3]) / 2 + 8] as const);
+
 /** Ground that stays level: anything built on, and the roads that lead to the bridge. */
-const built = (x: number, z: number) => BUILDINGS.some((b) => b[0] > -300 && Math.hypot(b[0] - x, b[1] - z) < Math.hypot(b[2], b[3]) / 2 + 8);
+const built = (x: number, z: number) => {
+  for (const [bx, bz, r] of LEVEL) if (bx - x < r && x - bx < r && bz - z < r && z - bz < r && Math.hypot(bx - x, bz - z) < r) return true;
+  return false;
+};
 
 const [NORTH_END, SOUTH_END] = BRIDGE;
 /** How far along the bridge (0 village end, 1 far end) and how far to the side. */
@@ -91,8 +115,24 @@ function onSpan(x: number, z: number) {
 }
 const approach = (x: number, z: number) => {
   const { t } = onSpan(x, z);
-  return (t < 0.04 || t > 0.96) && ROADS.some(([, p]) => nearestOn(p, x, z).d < 12);
+  return (t < 0.04 || t > 0.96) && ROADS.some(([, p]) => lineGap(p, x, z) < 12);
 };
+
+const hash = (i: number, j: number) => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+function noise(x: number, z: number) {
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const [u, v] = [smooth(x - i), smooth(z - j)];
+  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+}
+/** Rolling unevenness with sharp-bottomed gullies, in metres. */
+function erosion(x: number, z: number) {
+  const roll = noise(x / 46, z / 46) - 0.5 + (noise(x / 21, z / 21) - 0.5) * 0.5;
+  const gully = 1 - Math.abs(noise(x / 27 + 11, z / 27 + 5) * 2 - 1);
+  return roll * 3.4 - gully * gully * gully * 1.6;
+}
 
 function raw(x: number, z: number): number {
   let h = plateau(x, z);
@@ -105,15 +145,21 @@ function raw(x: number, z: number): number {
       const near = nearestOn(line, x, z);
       if (near.d < river.d) river = near;
     }
-    const drop = under ? 1 : smooth((nearestOn(CLIFF, x, z).d - 3) / 34);
+    const drop = under ? 1 : smooth((lineGap(CLIFF, x, z) - 3) / 34);
     h = river.d < 20 ? GORGE_FLOOR : mix(h, GORGE_FLOOR, drop);
     // The far wall climbs back towards Koto Gadang.
     if (x < river.x && river.d > 40) h = mix(GORGE_FLOOR, -4, smooth((river.d - 40) / 70));
     return under ? Math.min(h, GORGE_FLOOR + 14 * smooth(Math.abs(span.t - 0.5) * 3 - 0.5)) : h;
   }
-  const bend = nearestOn(KELOK, x, z).d;
-  if (bend > 9 && bend < 30 && !built(x, z) && ROADS.every(([, p]) => nearestOn(p, x, z).d > 9)) {
+  const bend = lineGap(KELOK, x, z);
+  if (bend > 9 && bend < 30 && !built(x, z) && ROADS.every(([, p]) => lineGap(p, x, z) > 9)) {
     h += 7 * smooth((bend - 9) / 5) * (1 - smooth((bend - 20) / 10));
+    h += erosion(x * 2, z * 2) * 0.7;
+  }
+  if (!built(x, z)) {
+    let clear = Infinity;
+    for (const [, p] of ROADS) clear = Math.min(clear, lineGap(p, x, z));
+    if (clear > 14) h += erosion(x, z) * smooth((clear - 14) / 16);
   }
   return h;
 }
