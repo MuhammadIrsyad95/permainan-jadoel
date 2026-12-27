@@ -162,3 +162,15 @@ button.launcher-card:active {
   translate: 0;
   filter: brightness(0.95);
 }
+
+/* The phone on the turn-your-screen card. */
+@keyframes turn-phone {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  65%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}

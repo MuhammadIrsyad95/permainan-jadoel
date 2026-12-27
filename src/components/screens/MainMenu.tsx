@@ -6,10 +6,12 @@ import Image from "next/image";
 import { useRef } from "react";
 import { AccountBar } from "@/components/screens/AccountUi";
 import { Button, IconButton } from "@/components/ui/Button";
+import { InyiakCover } from "@/components/ui/InyiakCover";
 import { InyiakMark, InyiakTitle } from "@/components/ui/InyiakLogo";
 import { menuView } from "@/game/controls/controlState";
 import { useFullscreen } from "@/hooks/useDevice";
 import { playClick, unlockAudio } from "@/lib/audio";
+import { lockLandscape } from "@/lib/landscape";
 import { useGame, type Screen } from "@/store/game";
 
 interface Card {
@@ -40,6 +42,8 @@ export function MainMenu() {
   const play = (screen: Screen) => {
     unlockAudio();
     playClick();
+    // From the tap itself, or the browser refuses.
+    if (screen === "kampung") void lockLandscape();
     go(screen);
   };
 
@@ -77,12 +81,10 @@ export function MainMenu() {
           aria-labelledby="hero-title"
           className="animate-rise relative isolate flex min-h-[min(34rem,68dvh)] shrink-0 flex-col justify-end overflow-hidden rounded-3xl border border-white/15 shadow-2xl short:min-h-[calc(100dvh-4.5rem)]"
         >
-          <Image src="/games/kampung-hero.jpg" alt="" fill loading="eager" fetchPriority="high" sizes="(min-width: 1152px) 1104px, 180vw" className="-z-20 object-cover brightness-[0.8] contrast-[1.15] saturate-[1.1]" />
-          {/* Cover treatment over the game's own picture: dusk in the corners and a tiger's amber low down. */}
-          <span className="absolute inset-0 -z-10 bg-[radial-gradient(120%_90%_at_60%_30%,transparent_35%,rgb(10_5_0/0.75))]" />
-          <span className="absolute inset-0 -z-10 bg-[radial-gradient(60%_55%_at_12%_100%,rgb(255_128_20/0.35),transparent_70%)] mix-blend-screen" />
-          <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-          <span className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-black/70 via-black/20 to-transparent sm:block" />
+          <InyiakCover className="-z-20" />
+          {/* Only enough shade for the title and button to read over the picture. */}
+          <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+          <span className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-black/60 via-black/10 to-transparent sm:block" />
           <div className="flex max-w-2xl flex-col items-start gap-3 p-5 sm:p-10 short:gap-1.5 short:p-4">
             <span className="flex items-center gap-2">
               <InyiakMark className="size-10 sm:size-14 short:size-8" />
@@ -93,7 +95,7 @@ export function MainMenu() {
             </h1>
             <p className="text-xs font-extrabold tracking-[0.3em] text-[#ffc94d] uppercase sm:text-sm">Guguak Tinggi · Sumatera Barat</p>
             <p className="max-w-md text-sm font-semibold text-white/90 drop-shadow sm:text-base short:text-xs">
-              Aksi open-world 3D. Gen harimau bangkit di kampung Minangkabau: melompat melewati atap, meluncur di atas sawah, dan menjaga warga.
+              Pendekar pewaris kekuatan Harimau di Minangkabau tempo dahulu. Jurus silat, cakar gaib, dan lompatan melewati atap melawan siluman rimba.
             </p>
             <button
               type="button"

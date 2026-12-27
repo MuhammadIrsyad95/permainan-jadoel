@@ -63,6 +63,21 @@ export const kampungView = {
   /** Get on or off; set by the button or the F key, handled by the scene. */
   mount: false,
   sitting: false,
+  /** A phone held upright: the world waits until it is turned. */
+  turned: false,
+  /** Asked for and taken by the scene: the Raja Harimau finisher. */
+  ultimate: false,
+  /** Asked for and taken by the scene: the Raja Harimau finisher. */
+  ultimate: false,
+  /** Touch: the guard button is held. */
+  guard: false,
+  /** Asked for and taken by the scene. */
+  dodge: false,
+  /** For the screen: the hero's health, 0..100, and the foe close by. */
+  hp: 100,
+  foe: null as string | null,
+  /** Where the nearest foe still standing is, however far. */
+  prey: null as [number, number] | null,
   /** Development only: look straight down from this height, to check the layout. */
   drone: 0,
   /** Development only: a fixed camera for comparing with a street photograph. Heading in compass degrees. */

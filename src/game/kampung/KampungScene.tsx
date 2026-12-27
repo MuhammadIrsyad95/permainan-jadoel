@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { CLIFF } from "@/config/guguak";
 import { DEFAULT_LOOK, type CharacterLook } from "@/config/character";
@@ -24,14 +24,23 @@ import { strike } from "./actors";
 import { leafTexture, PASSER, Sky, SUN_WAY, sway, surface, type Surface } from "./atmosphere";
 import { Drift, Finish, Water } from "./effects";
 import { HeroHouses } from "./HeroHouses";
+import { ancientLandmarks, ancientPieces } from "./ancient";
+import { wildPieces } from "./wild";
+import { arena, Foes } from "./Foes";
+import { HeroModel } from "./HeroModel";
+import heroModel from "@/config/heroModel.json";
+import { Mist } from "./Mist";
+import { HERO, heroMaterial, heroParts, type HeroParts } from "./heroBody";
 import { tiger, TigerFx } from "./power";
+import { FEATURES } from "@/config/features";
+import { answer as defend, FOES, stagger, taken, tickFoe } from "@/shared/kampung/foes";
 import { nearPlants } from "./trees";
 import { landmarks } from "./landmarks";
 import { Targets } from "./targets";
 import { KINDS, layout, type Kind } from "./layout";
 import { Beacon, KID_SCALE, Life } from "./life";
 import { dogGeometry, scenery, unitPieces } from "./models";
-import { bikeGeometry, carGeometry, maticGeometry, motorGeometry, walkerParts, wheelGeometry, WHEELS, type WalkerParts } from "./people";
+import { bikeGeometry, carGeometry, maticGeometry, motorGeometry, wheelGeometry, WHEELS } from "./people";
 import { fill, pool } from "./pool";
 
 const WALK = 3.2;
@@ -44,7 +53,7 @@ const DOG_SPEED = 5;
 /** Faster against a bicycle, or there is no chase. */
 const DOG_SPRINT = 7.6;
 /** Warm evening haze, to go with the sky. */
-const HAZE = new THREE.Color("#dcc7ad");
+const HAZE = new THREE.Color(FEATURES.modern ? "#dcc7ad" : "#d3cdbb");
 /** The low western sun, as seen from the player. */
 const SUN = new THREE.Vector3(...SUN_WAY);
 /** Back here if the dog catches up. */
@@ -52,17 +61,17 @@ const CHECKPOINT = onRoad(70, 58);
 /** Roofs are seen from below as well; everything else is closed. */
 const TWO_SIDED: Kind[] = ["house"];
 /** Which surface each kind of piece wears; the rest are only speckled. */
-const WEARS: Partial<Record<Kind, Exclude<Surface, "grit">>> = { wall: "plaster", plank: "boards", roof: "sheet", roofOld: "sheet", gable: "sheet" };
+const WEARS: Partial<Record<Kind, Exclude<Surface, "grit">>> = FEATURES.ancient ? { wall: "boards", plank: "boards" } : { wall: "plaster", plank: "boards", roof: "sheet", roofOld: "sheet", gable: "sheet" };
 const LEAFY: Kind[] = ["leaves", "tufts", "bush"];
-const SHADOWED: Kind[] = ["wall", "plank", "roof", "roofOld", "gable", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "pole", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "crownA", "crownB", "thicket"];
+const SHADOWED: Kind[] = ["wall", "plank", "roof", "roofOld", "gable", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "pole", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "crownA", "crownB", "thicket", "rock"];
 /** Small fittings, drawn only up close. */
 /** Full trees, drawn only in the squares right around the player. */
 const GROWN: Kind[] = ["crownA", "crownB", "thicket"];
 /** What they stand in for. */
 const CARDED: Kind[] = ["tree", "fruit", "leaves", "bamboo", "tufts"];
 const DETAIL = 34;
-const FITTINGS: Kind[] = ["door", "window", "shutter", "fence", "steps", "laundry", "pot", "drum", "signboard", "cart", "scooter"];
-const TRIMMINGS: Kind[] = ["gutter", "pipe", "rice", "grass", "bush"];
+const FITTINGS: Kind[] = ["door", "window", "shutter", "fence", "steps", "laundry", "pot", "drum", "signboard", "cart", "scooter", "rock"];
+const TRIMMINGS: Kind[] = ["gutter", "pipe", "rice", "grass", "bush", "fern"];
 
 /** Made once a visit to the page and kept: coming back to the village does not work it out again. */
 const kept = <T,>(make: () => T) => {
@@ -71,7 +80,7 @@ const kept = <T,>(make: () => T) => {
 };
 const villageLayout = kept(layout);
 const villageScenery = kept(scenery);
-const villageLandmarks = kept(landmarks);
+const villageLandmarks = kept(FEATURES.ancient ? ancientLandmarks : landmarks);
 /** The heavy sums, done by the loader before the scene is put up. */
 export function prepareVillage() {
   villageLayout();
@@ -79,7 +88,11 @@ export function prepareVillage() {
   villageLandmarks();
 }
 
-type Mode = "idle" | "move" | "ride" | "drive" | "sit" | "air" | "charge" | "leap" | "glide" | "land" | "dash" | "slam" | "wall";
+/** Those with engines only where the age allows them. */
+const RIDES: readonly Motored[] = FEATURES.modern ? MOTORED : [];
+const MODERN_PIECES = ["dish", "pole", "cable", "scooter"];
+
+type Mode = "guard" | "elak" | "idle" | "move" | "ride" | "drive" | "sit" | "air" | "charge" | "leap" | "glide" | "land" | "dash" | "slam" | "wall";
 type Motion = { current: { mode: Mode; speed: number; fight: Fighter; roll: number; charge: number } };
 /** Where the body is when it is not simply on the ground. */
 const ON_FOOT = { y: 0, vy: 0, airborne: false, power: false, gliding: false, roll: 0, dash: 0, slam: false };
@@ -87,20 +100,24 @@ const ON_FOOT = { y: 0, vy: 0, airborne: false, power: false, gliding: false, ro
 const sacred = (x: number, z: number) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < 26 || Math.hypot(x - MOSQUE[0], z - MOSQUE[1]) < 24;
 
 /** The player: limbs that swing when walking, pump when running, and fold up to ride or sit. */
-function Walker({ parts, material, motion }: { parts: WalkerParts; material: THREE.Material; motion: Motion }) {
+function Walker({ parts, material, motion }: { parts: HeroParts; material: THREE.Material; motion: Motion }) {
   const hips = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
-  // Thighs 0-1, shins 2-3, arms 4-5.
+  // Thighs 0-1, shins 2-3, arms 4-5, forearms 6-7.
   const limbs = useRef<(THREE.Group | null)[]>([]);
   const limb = (i: number) => (group: THREE.Group | null) => {
     limbs.current[i] = group;
   };
   const phase = useRef(0);
   const eyes = useRef<THREE.Group>(null);
+  const head = useRef<THREE.Group>(null);
+  const lids = useRef<THREE.Group>(null);
+  const brows = useRef<(THREE.Mesh | null)[]>([]);
   const claws = useRef<(THREE.Group | null)[]>([]);
   useFrame(({ clock }, delta) => {
     const { mode, speed, fight, roll, charge } = motion.current;
-    const crouch = mode === "charge" ? 0.35 + charge * 0.65 : mode === "land" ? 0.85 : 0;
+    const crouch = mode === "charge" ? 0.35 + charge * 0.65 : mode === "land" ? 0.85 : mode === "elak" ? 0.7 : mode === "guard" ? 0.3 : 0;
+    const guard = mode === "guard";
     const glide = mode === "glide";
     const leaping = mode === "leap";
     const dashing = mode === "dash";
@@ -134,16 +151,38 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
     // How far into a blow, out and back.
     const swing = fight.move ? Math.sin(Math.PI * Math.min(1, fight.t / MOVES[fight.move].time)) : 0;
     const blow = fight.move;
-    const hip = driving ? 0.82 : ride ? 0.98 : sit ? 0.66 : glide ? 0.75 : 0.56 - crouch * 0.27 + Math.abs(stride) * (run ? 0.11 : 0.045);
+    const hip = driving ? 0.82 : ride ? 0.98 : sit ? 0.66 : glide ? 0.75 : HERO.hip - 0.34 * crouch ** 1.5 + Math.abs(stride) * (run ? 0.065 : 0.03);
     if (hips.current) hips.current.position.y = THREE.MathUtils.damp(hips.current.position.y, hip, 14, delta);
     bend(torso.current, slam ? 0.5 : dashing ? 0.2 : racing ? 0.68 : wall ? 0.3 : blow === "terkam" ? 0.6 * swing : glide ? 0.15 : leaping ? -0.12 : crouch ? crouch * 0.75 : ride ? 0.4 : driving ? 0.12 : blow === "tendang" ? -0.3 * swing : run ? 0.34 : moving ? 0.08 : air ? 0.15 : 0);
     if (torso.current) torso.current.rotation.y = blow === "pukul" || blow === "cakar" ? swing * 0.8 : blow === "pukul2" || blow === "cakar2" ? -swing * 0.8 : 0;
+    const still = mode === "idle";
+    const time = clock.elapsedTime;
+    if (torso.current) {
+      // The shoulders answer the hips at a walk, and the chest rises with each breath at rest.
+      if (moving) torso.current.rotation.y -= stride * (run ? 0.14 : 0.07);
+      torso.current.scale.set(1, 1 + (still ? Math.sin(time * 2.1) * 0.006 : 0), 1);
+    }
+    // The head stays level over a leaning body, and looks about when there is nothing to do.
+    if (head.current && torso.current) {
+      const lean = torso.current.rotation.x + (hips.current?.rotation.x ?? 0);
+      head.current.rotation.x = THREE.MathUtils.damp(head.current.rotation.x, -lean * 0.75 + (still ? Math.sin(time * 0.7) * 0.03 : 0), 12, delta);
+      head.current.rotation.y = THREE.MathUtils.damp(head.current.rotation.y, still ? Math.sin(time * 0.43) * Math.sin(time * 0.17) * 0.55 : -torso.current.rotation.y * 0.7, 6, delta);
+    }
+    // A blink every few seconds; the brows come down to fight, to gather, and while the tiger shows.
+    if (lids.current) lids.current.visible = time % 3.7 < 0.13;
+    const fierce = blow || slam || guard || dashing || mode === "charge" || tiger.glow > 0.05;
+    brows.current.forEach((brow, i) => {
+      if (!brow) return;
+      const side = i === 0 ? -1 : 1;
+      brow.rotation.z = THREE.MathUtils.damp(brow.rotation.z, fierce ? side * 0.38 : side * -0.06, 14, delta);
+      brow.position.y = THREE.MathUtils.damp(brow.position.y, HERO.brow[1] - (fierce ? 0.012 : 0), 14, delta);
+    });
     // The spinning kick turns the whole body round once.
     if (hips.current) {
       hips.current.rotation.y = blow === "putar" ? (fight.t / MOVES.putar.time) * Math.PI * 2 : 0;
       // Gliding, the whole body lies along the wind and banks into its turns.
       hips.current.rotation.x = THREE.MathUtils.damp(hips.current.rotation.x, glide ? 1.15 : dashing ? 1.35 : blow === "udara" ? 0.5 * swing : 0, dashing ? 18 : 7, delta);
-      hips.current.rotation.z = THREE.MathUtils.damp(hips.current.rotation.z, glide || wall ? roll * 0.6 : 0, 7, delta);
+      hips.current.rotation.z = THREE.MathUtils.damp(hips.current.rotation.z, glide || wall ? roll * 0.6 : mode === "elak" ? 0.45 : 0, 10, delta);
     }
     for (const i of [0, 1]) {
       const side = i === 0 ? -1 : 1;
@@ -163,6 +202,20 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
       if (blow === "terkam") arm = -2.5 * swing;
       if (blow === "udara") [thigh, knee, arm] = i === 1 ? [-1.8 * swing, 0.15, 0.8 * swing] : [0.3, 1.4, 0.8 * swing];
       let spread = side * (ride || driving ? 0.06 : air ? 0.5 : blow === "putar" ? 1.2 : 0.18);
+      // The elbow: how far each forearm is folded forward.
+      let elbow = driving || ride ? -0.4 : sit ? -0.9 : air ? -0.45 : !moving ? -0.14 : run ? -1.35 + stride * side * 0.3 : -0.3 + stride * side * 0.2;
+      // A punching arm shoots out straight from the guard; the other stays up.
+      if (blow === "pukul" || blow === "pukul2") elbow = i === (blow === "pukul" ? 1 : 0) ? -1.7 * (1 - swing) : -1.6;
+      if ((blow === "cakar" && i === 1) || (blow === "cakar2" && i === 0)) elbow = -0.9 * (1 - swing) - 0.15;
+      if (blow === "terkam") elbow = -0.8 * (1 - swing);
+      if (glide || dashing) elbow = -0.08;
+      if (racing) elbow = -0.25;
+      if (slam) elbow = -0.6;
+      if (leaping) elbow = -0.35;
+      if (crouch) elbow = -0.5 - crouch * 0.4;
+      if (guard) elbow = i ? -1.0 : -2.1;
+      if (mode === "elak") elbow = -1.1;
+      bend(limbs.current[6 + i], elbow);
       // A flutter in the limbs, so the body is never stiff in the air.
       const flutter = Math.sin(phase.current * 0.6 + i * 2.4 + clock.elapsedTime * 12) * 0.07;
       if (glide) [thigh, knee, arm, spread] = [0.22 + side * 0.1 + flutter, 0.45 + (i ? 0.3 : 0) + flutter, 0.55 + flutter, side * (1.25 + flutter)];
@@ -174,41 +227,58 @@ function Walker({ parts, material, motion }: { parts: WalkerParts; material: THR
       if (leaping) [thigh, knee, arm, spread] = [i ? -1.35 : 0.3 + flutter, i ? 1.9 : 0.25, 0.75 + flutter, side * 0.45];
       // Gathering, and taking the weight of a landing, with a hand towards the ground.
       if (crouch) [thigh, knee, arm, spread] = [-1.15 * crouch - (i ? 0.25 : 0), 2 * crouch, mode === "land" && i ? -0.9 : 0.6 * crouch, side * 0.45];
+      // Silat guard: low stance, one hand forward to meet the blow, the other by the chin.
+      if (guard) [thigh, knee, arm, spread] = [i ? -0.75 : 0.1, i ? 0.8 : 0.45, i ? -1.35 : -0.75, side * -0.12];
+      if (mode === "elak") [arm, spread] = [-0.5, side * 0.6];
       bend(limbs.current[i], thigh);
       bend(limbs.current[2 + i], knee);
       bend(limbs.current[4 + i], arm, spread);
     }
   });
   return (
-    <group ref={hips} position-y={0.56}>
+    <group ref={hips} position-y={HERO.hip}>
       <group ref={torso}>
-        <mesh renderOrder={2} geometry={parts.trunk} material={material} castShadow />
-        <group ref={eyes} visible={false}>
-          {[-1, 1].map((side) => (
-            <mesh key={side} position={[side * 0.082, 0.787, 0.228]} scale={[1.25, 0.8, 0.5]}>
-              <sphereGeometry args={[0.034, 8, 6]} />
-              <meshBasicMaterial color={[3.2, 1.7, 0.15]} fog={false} />
-            </mesh>
+        <mesh renderOrder={2} geometry={parts.torso} material={material} castShadow />
+        <group ref={head} position-y={HERO.neck}>
+          <mesh renderOrder={2} geometry={parts.head} material={material} castShadow />
+          <group ref={lids} visible={false}>
+            {[-1, 1].map((side) => (
+              <mesh key={side} renderOrder={2} geometry={parts.lid} material={material} position={[side * HERO.eye[0], HERO.eye[1], HERO.eye[2] - 0.002]} />
+            ))}
+          </group>
+          {[-1, 1].map((side, i) => (
+            <mesh key={side} ref={(node) => void (brows.current[i] = node)} renderOrder={2} geometry={parts.brow} material={material} position={[side * HERO.brow[0], HERO.brow[1], HERO.brow[2]]} />
           ))}
+          <group ref={eyes} visible={false}>
+            {[-1, 1].map((side) => (
+              <mesh key={side} position={[side * HERO.eye[0], HERO.eye[1], HERO.eye[2] + 0.011]} scale={[1.2, 0.75, 0.4]}>
+                <sphereGeometry args={[0.014, 10, 8]} />
+                <meshBasicMaterial color={[3.2, 1.7, 0.15]} fog={false} />
+              </mesh>
+            ))}
+          </group>
         </group>
         {[0, 1].map((i) => (
-          <group key={i} ref={limb(4 + i)} position={[i === 0 ? -0.245 : 0.245, 0.43, 0]}>
+          <group key={i} ref={limb(4 + i)} position={[(i === 0 ? -1 : 1) * HERO.shoulder[0], HERO.shoulder[1], 0]}>
             <mesh renderOrder={2} geometry={parts.arm} material={material} castShadow />
-            <group ref={(node) => void (claws.current[i] = node)} position={[0, -0.4, 0.02]} visible={false}>
-              {[-1, 0, 1].map((k) => (
-                <mesh key={k} position={[k * 0.035, -0.08, 0]} rotation={[Math.PI, 0, k * -0.2]}>
-                  <coneGeometry args={[0.014, 0.17, 5]} />
-                  <meshBasicMaterial color={[2.6, 1.2, 0.2]} transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
-                </mesh>
-              ))}
+            <group ref={limb(6 + i)} position-y={HERO.elbow}>
+              <mesh renderOrder={2} geometry={parts.forearm} material={material} castShadow />
+              <group ref={(node) => void (claws.current[i] = node)} position={[0, HERO.claw, 0.02]} visible={false}>
+                {[-1, 0, 1].map((k) => (
+                  <mesh key={k} position={[k * 0.028, -0.06, 0]} rotation={[Math.PI, 0, k * -0.2]}>
+                    <coneGeometry args={[0.011, 0.14, 5]} />
+                    <meshBasicMaterial color={[2.6, 1.2, 0.2]} transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} fog={false} />
+                  </mesh>
+                ))}
+              </group>
             </group>
           </group>
         ))}
       </group>
       {[0, 1].map((i) => (
-        <group key={i} ref={limb(i)} position={[i === 0 ? -0.11 : 0.11, -0.02, 0]}>
+        <group key={i} ref={limb(i)} position={[(i === 0 ? -1 : 1) * HERO.thigh[0], HERO.thigh[1], 0]}>
           <mesh renderOrder={2} geometry={parts.thigh} material={material} castShadow />
-          <group ref={limb(2 + i)} position-y={-0.26}>
+          <group ref={limb(2 + i)} position-y={HERO.knee}>
             <mesh renderOrder={2} geometry={parts.shin} material={material} castShadow />
           </group>
         </group>
@@ -311,6 +381,10 @@ export default function KampungScene() {
     const unit = unitPieces();
     const plants = nearPlants();
     unit.bush.dispose();
+    const wild = wildPieces();
+    // Thatch, plank doors and bamboo fences take the place of today's.
+    const old = FEATURES.ancient ? ancientPieces() : null;
+    if (old) for (const key of Object.keys(old) as (keyof typeof old)[]) unit[key].dispose();
     /** Roughness and metal on capable devices, plain diffuse on weak ones. */
     const solid = (roughness: number, metalness = 0, side: THREE.Side = THREE.FrontSide) =>
       pbr
@@ -318,6 +392,8 @@ export default function KampungScene() {
         : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side });
     return {
       ...unit,
+      ...wild,
+      ...old,
       bush: plants.bush,
       crownA: plants.crownA,
       crownB: plants.crownB,
@@ -369,8 +445,10 @@ export default function KampungScene() {
       }),
     ) as Record<Kind, THREE.InstancedMesh>;
   }, [assets, world]);
-  const parts = useMemo(() => walkerParts(style), [style]);
+  const parts = useMemo(() => heroParts(style, !worn.outfit), [style, worn.outfit]);
   useEffect(() => () => Object.values(parts).forEach((g) => g.dispose()), [parts]);
+  const skin = useMemo(() => heroMaterial(), []);
+  useEffect(() => () => skin.dispose(), [skin]);
   const [ready, setReady] = useState(false);
 
   const player = useRef<THREE.Group>(null);
@@ -400,6 +478,15 @@ export default function KampungScene() {
     energy: 1,
     awake: false,
     puff: 0,
+    hp: 100,
+    /** Seconds since last hurt. */
+    hurtAgo: 9,
+    /** How long the guard has been up, or null. */
+    guardFor: null as number | null,
+    dodge: null as { t: number; way: number } | null,
+    dodgeRest: 0,
+    /** This dash has already struck someone. */
+    dashHit: false,
   });
   const speed = useRef(0);
   const keys = useRef(new Set<string>());
@@ -445,6 +532,11 @@ export default function KampungScene() {
       view.glide = false;
       view.jumpHeld = false;
       view.dash = view.smash = view.surge = view.tiger = false;
+      view.guard = view.dodge = view.ultimate = false;
+      view.hp = 100;
+      view.foe = null;
+      view.prey = null;
+      arena.reset();
       view.vehicle = "sepeda";
       view.attack = null;
       view.stamina = 1;
@@ -483,6 +575,8 @@ export default function KampungScene() {
       if (e.code === "KeyX" && !e.repeat) view.dash = true;
       if (e.code === "KeyG" && !e.repeat) view.smash = true;
       if (e.code === "KeyT" && !e.repeat) view.surge = true;
+      if (e.code === "KeyZ" && !e.repeat) view.dodge = true;
+      if (e.code === "KeyU" && !e.repeat) view.ultimate = true;
       if (e.code === "KeyE" && !e.repeat) {
         if (store.near && !view.holding) store.interact();
         else view.use = true;
@@ -523,7 +617,7 @@ export default function KampungScene() {
     const fog = scene.fog as THREE.Fog | null;
     const lens = camera as THREE.PerspectiveCamera;
     const before = { near: fog?.near ?? 34, far: fog?.far ?? 88, clip: lens.far };
-    if (fog) Object.assign(fog, { near: 70, far: 430 });
+    if (fog) Object.assign(fog, FEATURES.modern ? { near: 70, far: 430 } : { near: 48, far: 390 });
     Object.assign(lens, { far: 1300 });
     lens.updateProjectionMatrix();
     return () => {
@@ -560,7 +654,7 @@ export default function KampungScene() {
     const store = useKampung.getState();
     const held = keys.current;
     const has = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
-    const busy = Boolean(store.dialog || store.panel);
+    const busy = Boolean(store.dialog || store.panel || view.turned);
 
     // Walking, relative to where the camera looks.
     let side = controls.joystick.x + has("KeyD", "ArrowRight") - has("KeyA", "ArrowLeft");
@@ -586,7 +680,7 @@ export default function KampungScene() {
         const out = VEHICLES[view.vehicle].radius + 0.6;
         [view.x, view.z] = move([view.x, view.z], [view.x + Math.cos(heading.current) * out, view.z - Math.sin(heading.current) * out], 0.35);
       } else if (!busy) {
-        const reachable = (["sepeda", ...MOTORED] as const).find((k) => Math.hypot(view.x - stands(k)[0], view.z - stands(k)[1]) < (k === "mobil" ? 3.2 : 2.6));
+        const reachable = (["sepeda", ...RIDES] as const).find((k) => Math.hypot(view.x - stands(k)[0], view.z - stands(k)[1]) < (k === "mobil" ? 3.2 : 2.6));
         if (reachable) {
           view.vehicle = reachable;
           view.riding = true;
@@ -712,6 +806,24 @@ export default function KampungScene() {
       }
     }
 
+    // Elak: a quick step out of the way, towards the stick or straight back. Tangkis: held.
+    power.dodgeRest = Math.max(0, power.dodgeRest - delta);
+    if (view.dodge) {
+      view.dodge = false;
+      if (able && !f.airborne && power.dodgeRest === 0) {
+        const [fx, fz] = [Math.sin(view.yaw), Math.cos(view.yaw)];
+        const way = moving ? Math.atan2(fx * ahead - fz * side, fz * ahead + fx * side) : heading.current + Math.PI;
+        power.dodge = { t: 0, way };
+        power.dodgeRest = 0.7;
+        power.held = null;
+        motion.current.fight = CALM;
+        sound.playSwish();
+      }
+    }
+    if (power.dodge && (f.airborne || (power.dodge.t += delta) > 0.3)) power.dodge = null;
+    const guarding = able && !f.airborne && !power.dodge && !view.holding && (view.guard || Boolean(has("KeyV")));
+    power.guardFor = guarding ? (power.guardFor === null ? 0 : power.guardFor + delta) : null;
+
     // Space: a tap hops, holding gathers the tiger's strength and letting go leaps.
     const spaceDown = view.jumpHeld || Boolean(has("Space"));
     if (view.jump && !f.airborne && !busy && !view.riding && !view.holding && !store.panel) power.held = 0;
@@ -730,6 +842,26 @@ export default function KampungScene() {
           power.landing = 0;
         }
         power.held = null;
+      }
+    }
+
+    // Raja Harimau: with the strength full, one roar of claws all round that empties it.
+    if (view.ultimate) {
+      view.ultimate = false;
+      if (able && !f.airborne && !view.holding && power.energy >= 0.95 && !sacred(view.x, view.z)) {
+        power.energy = 0;
+        power.awake = false;
+        power.landing = 0.6;
+        power.dip = 1;
+        speed.current = 0;
+        PASSER.value.z = 2;
+        motion.current.fight = { ...CALM, move: "gempur", t: 0.05 };
+        for (let i = 0; i < 8; i++) tiger.slashes.push({ x: view.x, y: f.y, z: view.z, heading: (i / 8) * Math.PI * 2, side: i % 2 ? 1 : -1, size: 2.4 });
+        tiger.bursts.push({ x: view.x, y: f.y, z: view.z, strength: 2 });
+        arena.strike("gempur", view.x, view.z, heading.current, 14);
+        sound.playThud(3);
+        sound.playWind(1);
+        store.update(store.progress, "Auman Raja Harimau!");
       }
     }
 
@@ -774,6 +906,17 @@ export default function KampungScene() {
       }
       // Too high above the street to reach anyone in it.
       if (sacred(view.x, view.z) || f.y - surfaceAt(view.x, view.z, f.y) > 2.5 || f.y - groundY(view.x, view.z) > 2.5) return;
+      const felt = arena.strike(move, view.x, view.z, heading.current, power.awake ? 1 : 0);
+      if (felt.length) {
+        const blocked = felt.every((r) => r === "ditangkis");
+        tiger.bursts.push({ x: view.x + Math.sin(heading.current) * 0.9, y: f.y + 0.6, z: view.z + Math.cos(heading.current) * 0.9, strength: 0.08 });
+        if (blocked) sound.playTins();
+        else {
+          sound.playThud(2);
+          power.dip = Math.max(power.dip, 0.25);
+        }
+        if (felt.includes("tumbang")) store.update(useKampung.getState().progress, "Lawan tumbang!");
+      }
       const hit = strike(move, view.x, view.z, heading.current, power.awake && move === "gempur" ? 2 : 0, power.awake ? 1 : 0);
       if (hit.length) tiger.bursts.push({ x: view.x + Math.sin(heading.current) * 0.9, y: f.y + 0.6, z: view.z + Math.cos(heading.current) * 0.9, strength: 0.05 });
       if (hit.includes("dewasa")) {
@@ -802,6 +945,10 @@ export default function KampungScene() {
 
     if (power.wall) {
       // The wall run has already moved the body.
+    } else if (power.dodge && !view.riding) {
+      const pace = 9 * delta;
+      [view.x, view.z] = move([view.x, view.z], [view.x + Math.sin(power.dodge.way) * pace, view.z + Math.cos(power.dodge.way) * pace], 0.35, f.y);
+      speed.current = 0;
     } else if (f.airborne) {
       if (!store.panel) {
         const gliding = f.gliding;
@@ -872,7 +1019,7 @@ export default function KampungScene() {
       const top = view.riding ? VEHICLES.sepeda.top : sprinting ? SPRINT + (flat - SPRINT) * THREE.MathUtils.smoothstep(power.sprint, 0.5, 2.2) : strolling ? WALK * 0.7 : RUN;
       // A blow plants the feet.
       // Gathering for a leap slows the feet; a hard landing all but stops them.
-      const planted = power.landing > 0.2 ? 0.1 : motion.current.fight.move || (power.held ?? 0) > FLIGHT.tap ? 0.25 : 1;
+      const planted = power.landing > 0.2 ? 0.1 : guarding ? 0.25 : motion.current.fight.move || (power.held ?? 0) > FLIGHT.tap ? 0.25 : 1;
       const wish = moving && !braking ? top * (strolling ? 1 : push) * mud * planted : 0;
       // Gathering speed and losing it both take a moment.
       // Above a child's pace it takes longer to gather and to shed.
@@ -916,6 +1063,52 @@ export default function KampungScene() {
     }
     const low = groundY(view.x, view.z);
     const lift = f.y - low;
+
+    // A dash strikes whoever it passes through, once.
+    if ((f.dash ?? 0) <= 0) power.dashHit = false;
+    else if (!power.dashHit && lift <= 2.5 && arena.strike("udara", view.x, view.z, heading.current, power.awake ? 1 : 0).length) {
+      power.dashHit = true;
+      power.dip = 0.3;
+      sound.playThud(2);
+    }
+    power.hurtAgo += delta;
+    if (power.hurtAgo > 5) power.hp = Math.min(100, power.hp + 8 * delta);
+    if (!busy && !store.panel) {
+      // Out of reach in the mosque yard, in the saddle, sitting, or well overhead.
+      const hidden = sacred(view.x, view.z) || view.riding || view.sitting || lift > 2.5;
+      for (const foe of arena.foes) {
+        const damage = tickFoe(foe, [view.x, view.z], hidden, delta, (a, b, radius) => move([a[0], a[1]], [b[0], b[1]], radius));
+        if (!damage) continue;
+        const how = defend(power.guardFor, power.dodge !== null);
+        if (how === "counter") {
+          stagger(foe);
+          motion.current.fight = CALM;
+          tiger.bursts.push({ x: view.x, y: f.y + 0.6, z: view.z, strength: 0.2 });
+          sound.playTins();
+          store.update(useKampung.getState().progress, `Counter! ${FOES[foe.kind].name} goyah, serang sekarang.`);
+        } else if (how === "tangkis") sound.playThud(1);
+        else if (how === "kena") {
+          sound.playThud(2);
+          power.dip = Math.max(power.dip, 0.55);
+        }
+        const lost = taken(damage, how);
+        if (lost) {
+          power.hp -= lost;
+          power.hurtAgo = 0;
+        }
+      }
+      if (power.hp <= 0) {
+        [view.x, view.z] = SPAWN;
+        setDown();
+        power.hp = 100;
+        arena.reset();
+        store.update(useKampung.getState().progress, "Kamu tumbang. Warga membawamu kembali ke kampung.");
+      }
+    }
+    view.hp = Math.round(power.hp);
+    const close = arena.nearest(view.x, view.z);
+    view.foe = close && close.d < 20 ? FOES[close.foe.kind].name : null;
+    view.prey = close ? [close.foe.x, close.foe.z] : null;
     // Dust from flying feet, and the plants bowing as they are passed.
     power.puff -= delta;
     if (!f.airborne && !view.riding && speed.current > 11 && power.puff <= 0) {
@@ -947,6 +1140,8 @@ export default function KampungScene() {
       : view.sitting ? "sit"
       : power.wall ? "wall"
       : f.airborne ? (f.slam ? "slam" : (f.dash ?? 0) > 0 ? "dash" : f.gliding ? "glide" : f.power && f.vy > 6 && power.since < 1 ? "leap" : "air")
+      : power.dodge ? "elak"
+      : guarding ? "guard"
       : view.charge > 0 ? "charge"
       : power.landing > 0 ? "land"
       : speed.current > 0.3 ? "move" : "idle";
@@ -1177,6 +1372,7 @@ export default function KampungScene() {
           const at = seen[i];
           if (!at) return false;
           const { zone, grown } = at;
+          if (!FEATURES.modern && MODERN_PIECES.includes(kind)) return false;
           if (GROWN.includes(kind)) return grown;
           if (grown && CARDED.includes(kind)) return false;
           if (kind === "house") return zone === "far";
@@ -1195,7 +1391,8 @@ export default function KampungScene() {
     <group>
       <Sky haze={HAZE} />
       <Water geometry={assets.view.water} />
-      <HeroHouses materials={{ plaster: assets.plaster, sheet: assets.sheet, wood: assets.boards, glass: assets.glass }} />
+      {!FEATURES.ancient && <HeroHouses materials={{ plaster: assets.plaster, sheet: assets.sheet, wood: assets.boards, glass: assets.glass }} />}
+      {!FEATURES.modern && <Mist count={quality === "low" ? 26 : 60} />}
       {quality !== "low" && <Drift count={quality === "high" ? 520 : 220} />}
       {quality === "high" && <Finish />}
       <Evening shadows={shadows} size={quality === "high" ? 1536 : 1024} />
@@ -1219,11 +1416,12 @@ export default function KampungScene() {
 
       <Life material={assets.material} />
       <TigerFx />
+      <Foes />
       <Waypoint />
 
       <mesh ref={dog} geometry={assets.dog} material={assets.material} castShadow />
       <mesh ref={bike} geometry={assets.bike} material={assets.material} rotation-y={0.6} castShadow />
-      {MOTORED.map((kind) => (
+      {RIDES.map((kind) => (
         <group key={kind} ref={(node) => void (motored.current[kind] = node)}>
           <mesh geometry={assets[kind]} material={assets.material} castShadow />
           {WHEELS[kind].at.map(([x, y, z], i) => (
@@ -1239,7 +1437,13 @@ export default function KampungScene() {
       <group ref={player}>
         <mesh geometry={assets.ghost} material={assets.ghostMaterial} renderOrder={1} />
         <group scale={KID_SCALE}>
-          <Walker parts={parts} material={assets.material} motion={motion} />
+          {heroModel.url ? (
+            <Suspense fallback={<Walker parts={parts} material={skin} motion={motion} />}>
+              <HeroModel url={heroModel.url} height={heroModel.height} turn={heroModel.turn} motion={motion} />
+            </Suspense>
+          ) : (
+            <Walker parts={parts} material={skin} motion={motion} />
+          )}
         </group>
       </group>
     </group>

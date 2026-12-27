@@ -1,8 +1,13 @@
 /**
- * INYIAK HARIMAU's name and mark. The mark is a stand-in drawn here (three claw strokes over a tiger's eye),
- * until there is proper logo and cover art.
+ * INYIAK HARIMAU's logo and icon. Until the artwork is there (config/inyiakArt), both are plain stand-ins drawn
+ * here: not the game's final identity.
  */
+/* eslint-disable @next/next/no-img-element -- small, already compressed files */
+import { INYIAK_ART } from "@/config/inyiakArt";
+
 export function InyiakMark({ className = "" }: { className?: string }) {
+  const { icon } = INYIAK_ART;
+  if (icon) return <img src={icon.src} width={icon.width} height={icon.height} alt="" className={`rounded-[22%] ${className}`} />;
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
       <circle cx="32" cy="32" r="30" fill="#140c06" stroke="#f2761b" strokeWidth="2.5" />
@@ -13,8 +18,15 @@ export function InyiakMark({ className = "" }: { className?: string }) {
   );
 }
 
-/** The title, stacked, for covers and menus. Size is set by the font size of `className`. */
+/** The logo, or the stacked title. Size is set by the font size of `className`. */
 export function InyiakTitle({ className = "" }: { className?: string }) {
+  const { logo } = INYIAK_ART;
+  if (logo)
+    return (
+      <span className={`block ${className}`}>
+        <img src={logo.src} width={logo.width} height={logo.height} alt="Inyiak Harimau" className="h-[2.1em] w-auto max-w-full object-contain object-left drop-shadow-[0_4px_18px_rgb(0_0_0/0.8)]" />
+      </span>
+    );
   return (
     <span className={`font-display block leading-[0.88] tracking-[0.04em] uppercase drop-shadow-[0_4px_18px_rgb(0_0_0/0.8)] ${className}`}>
       <span className="block text-white">Inyiak</span>

@@ -28,3 +28,6 @@ service-account*.json
 
 # Service account keys
 secrets/
+
+# Source artwork, before it is sized for the game
+art-source/

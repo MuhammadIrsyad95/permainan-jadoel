@@ -1,7 +1,7 @@
 "use client";
 
 /** The village on a touch screen: action buttons gathered under the right thumb; the stick has the left. */
-import { ArrowUp, Bike, ChevronsUp, Flame, Megaphone, Swords, Wind, Zap } from "lucide-react";
+import { ArrowUp, Bike, ChevronsUp, Flame, Megaphone, Shield, Swords, Undo2, Wind, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { playClick, unlockAudio } from "@/lib/audio";
 import { kampungView as view } from "@/store/kampung";
@@ -93,6 +93,7 @@ export function TouchControls({ riding, airborne, gliding, tiger, energy }: { ri
   useEffect(
     () => () => {
       view.jumpHeld = false;
+      view.guard = false;
     },
     [],
   );
@@ -100,7 +101,7 @@ export function TouchControls({ riding, airborne, gliding, tiger, energy }: { ri
 
   return (
     // A fixed cluster, shrunk a little on very narrow phones, so that no two buttons ever meet.
-    <div className="pointer-events-none relative h-[220px] w-[220px] shrink-0 origin-bottom-right [@media(max-width:359px)]:scale-[0.84]">
+    <div className="pointer-events-none relative h-[220px] w-[220px] shrink-0 origin-bottom-right [@media(max-width:359px)]:scale-[0.84] [@media(max-height:379px)]:scale-90">
       {riding ? (
         <Action label="Klakson" caption="Klakson" at={{ right: 0, bottom: 0 }} size={80} tap={() => (view.horn = true)}>
           <Megaphone className="size-7" />
@@ -137,10 +138,16 @@ export function TouchControls({ riding, airborne, gliding, tiger, energy }: { ri
           >
             {airborne ? <Wind className="size-6" /> : <ArrowUp className="size-6" />}
           </Action>
+          <Action label="Tangkis" caption="Tangkis" testid="kampung-guard" at={{ right: 74, bottom: 148 }} size={52} down={() => (view.guard = true)} up={() => (view.guard = false)}>
+            <Shield className="size-5" />
+          </Action>
+          <Action label="Elak" caption="Elak" testid="kampung-dodge" at={{ right: 146, bottom: 74 }} size={52} down={() => (view.dodge = true)}>
+            <Undo2 className="size-5" />
+          </Action>
           <Action label="Air dash" caption="Dash" testid="kampung-dash" at={{ right: 82, bottom: 82 }} size={56} look={airborne ? PLAIN : `${PLAIN} opacity-45`} down={() => (view.dash = true)}>
             <Zap className="size-5" />
           </Action>
-          <Action label="Tenaga harimau" testid="kampung-surge" at={{ right: 8, bottom: 168 }} size={52} look={tiger ? LIT : PLAIN} tap={() => (view.surge = true)}>
+          <Action label="Tenaga harimau (tahan saat penuh: jurus Raja Harimau)" testid="kampung-surge" at={{ right: 8, bottom: 168 }} size={52} look={tiger ? LIT : PLAIN} tap={() => (view.surge = true)} hold={() => (view.ultimate = true)}>
             {/* The ring shows how much strength is left. */}
             <span className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(#ffb53d ${energy * 360}deg, transparent 0)`, mask: "radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0)" }} />
             <Flame className="size-6" />

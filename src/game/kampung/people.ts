@@ -1,6 +1,6 @@
 /**
- * The village's own light version of the character: the same look as `Kid`, but
- * baked into vertex colours. A bystander is one draw call, the player seven.
+ * The village's own light version of the character for bystanders: the same look as `Kid`, but
+ * baked into vertex colours, one draw call each. The player's body is heroBody.ts.
  */
 import * as THREE from "three";
 import { OUTFITS, type CharacterLook } from "@/config/character";
@@ -71,17 +71,6 @@ const build = (draw: (b: Builder) => void) => {
   draw(b);
   return b.build();
 };
-
-/** Separate pieces, for someone whose limbs move. */
-export function walkerParts(look: CharacterLook) {
-  return {
-    trunk: build((b) => trunk(b, look)),
-    arm: build((b) => arm(b, look)),
-    thigh: build((b) => thigh(b, look)),
-    shin: build((b) => shin(b, look)),
-  };
-}
-export type WalkerParts = ReturnType<typeof walkerParts>;
 
 /** Someone standing or squatting about: one piece, with a soft patch under the feet. */
 export function bystander(look: CharacterLook, pose: Pose) {

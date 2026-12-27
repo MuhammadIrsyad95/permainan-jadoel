@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BRIDGE, RIVER, ROADS } from "@/config/guguak";
 import { Builder, seeded } from "@/game/environment/builder";
+import { FEATURES } from "@/config/features";
 import { onRoadBy } from "@/shared/kampung/houses";
 import { FIELD, MOSQUE, PLAZA } from "@/shared/kampung/places";
 import { GORGE_FLOOR, GRID, groundY, heights, land as landAt } from "@/shared/kampung/terrain";
@@ -494,9 +495,11 @@ function paving(cx: number, cz: number, w: number, d: number, turn: number, shad
 /** Everything that lies or stands fixed on the land, as one piece. */
 function fixtures() {
   // A darker shoulder under every road, then the surface, then the middle worn paler.
-  const shoulders = ribbon(ROADS.map(([w, p]) => [w + 0.9, p, "#9b9484"] as const), 0.07);
-  const roads = ribbon(ROADS.map(([w, p]) => [w, p, w > 3 ? "#767069" : "#b39a72"] as const), 0.12);
-  const worn = ribbon(ROADS.map(([w, p]) => [w * 0.45, p, w > 3 ? "#847d75" : "#c1a87e"] as const), 0.14);
+  // Long ago every way was trodden earth, with grass creeping in from the sides.
+  const old = !FEATURES.modern;
+  const shoulders = ribbon(ROADS.map(([w, p]) => [w + (old ? 0.6 : 0.9), p, old ? "#7d7248" : "#9b9484"] as const), 0.07);
+  const roads = ribbon(ROADS.map(([w, p]) => [w * (old ? 0.82 : 1), p, old ? "#9c7a52" : w > 3 ? "#767069" : "#b39a72"] as const), 0.12);
+  const worn = ribbon(ROADS.map(([w, p]) => [w * (old ? 0.36 : 0.45), p, old ? "#b39268" : w > 3 ? "#847d75" : "#c1a87e"] as const), 0.14);
   const river = ribbon(RIVER.map((p) => [18, p, "#ffffff"] as const), 0.7, GORGE_FLOOR);
   const r = seeded(5);
   const fields = sheets(
@@ -511,8 +514,8 @@ function fixtures() {
   const banks = sheets(PONDS.map((p) => ({ ...p, w: p.w + 1.6, d: p.d + 1.6, color: "#8a7a5a" })), 0.05);
   const [mx, mz, mw, md, mt] = MOSQUE;
   const yards = [
-    paving(PLAZA.x, PLAZA.z, PLAZA.w, PLAZA.d, 0, ["#aaa59a", "#a29d93"], 0.1, 1.2),
-    paving(mx, mz, mw + 6, md + 6, mt, ["#d3c8ae", "#ccc0a6"], 0.09),
+    paving(PLAZA.x, PLAZA.z, PLAZA.w, PLAZA.d, 0, old ? ["#a58a62", "#9d825c"] : ["#aaa59a", "#a29d93"], 0.1, 1.2),
+    paving(mx, mz, mw + 6, md + 6, mt, old ? ["#8f8a7c", "#837e70"] : ["#d3c8ae", "#ccc0a6"], 0.09, old ? 0.9 : 2),
     paving(FIELD.x, FIELD.z, FIELD.w + 2, FIELD.d + 2, 0, ["#7fae4a", "#7aa846"], 0.08, 4),
     // Worn earth where the bridge lands.
     ...BRIDGE.map(([x, z]) => paving(x, z, 7, 7, 0, ["#a8916c", "#9d8763"], 0.09)),
@@ -524,6 +527,13 @@ function fixtures() {
       const along = Math.max(w, d);
       b.group({ p: [x, groundY(x, z) + 0.35, z], r: [0, turn + (d > w ? Math.PI / 2 : 0), 0] }, () => {
         const thick = Math.min(w, d);
+        if (old) {
+          // Dry-stone walling under moss.
+          for (let i = 0; i < 3; i++) b.blob(0.3, i % 2 ? "#7a756a" : "#8a857a", { p: [-along / 2 + (i + 0.5) * (along / 3), -0.05, 0], s: [1.1, 0.85, thick * 1.6] });
+          for (let i = 0; i < 2; i++) b.blob(0.26, "#706b60", { p: [-along / 4 + i * (along / 2), 0.3, 0], s: [1.2, 0.75, thick * 1.5] });
+          b.box([along, 0.07, thick * 0.8], "#5f7a37", { p: [0, 0.48, 0] });
+          return;
+        }
         b.box([along + 0.05, 0.85, thick], "#d9ac3c");
         b.box([along + 0.05, 0.08, thick + 0.06], "#d8d2c0", { p: [0, 0.46, 0] });
         for (const face of [-1, 1]) {
@@ -536,7 +546,7 @@ function fixtures() {
   // Round the mosque and the office the street is laid with paving blocks, without any painted line.
   const paved = ([x, z]: [number, number]) => Math.hypot(x, z + 30) < 85;
   const blocks: Line[] = [];
-  for (const [width, points] of ROADS) {
+  for (const [width, points] of old ? [] : ROADS) {
     for (let i = 1; i < points.length; i++) {
       const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
@@ -547,7 +557,7 @@ function fixtures() {
   const pavedRoads = ribbon(blocks, 0.15);
   // None of the streets in the photographs has a painted line; only the ditch beside the asphalt.
   const ditch: Line[] = [];
-  for (const [width, points] of ROADS) {
+  for (const [width, points] of old ? [] : ROADS) {
     if (width <= 3) continue;
     for (let i = 1; i < points.length; i++) {
       const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
@@ -567,7 +577,22 @@ function fixtures() {
     }
   }
   const ditches = ribbon(ditch, 0.11);
-  const parts = [shoulders, roads, worn, pavedRoads, ditches, fields, dikes, banks, ...yards, walls];
+  // Raised earth bunds with grass on them round every rice plot.
+  const bunds = merged((b) => {
+    for (const { x, z, w, d } of old ? SAWAH : []) {
+      for (const [ex, ez, long, turn] of [[x, z - d / 2, w, 0], [x, z + d / 2, w, 0], [x - w / 2, z, d, Math.PI / 2], [x + w / 2, z, d, Math.PI / 2]] as const) {
+        const n = Math.ceil(long / 4);
+        for (let i = 0; i < n; i++) {
+          const at = -long / 2 + (i + 0.5) * (long / n);
+          const [px, pz] = [ex + (turn ? 0 : at), ez + (turn ? at : 0)];
+          const y = groundY(px, pz);
+          b.box([long / n + 0.1, 0.26, 0.55], "#7b5c3a", { p: [px, y + 0.13, pz], r: [0, turn, 0] });
+          b.box([long / n + 0.1, 0.09, 0.4], "#64893a", { p: [px, y + 0.29, pz], r: [0, turn, 0] });
+        }
+      }
+    }
+  });
+  const parts = [shoulders, roads, worn, pavedRoads, ditches, fields, dikes, banks, ...yards, walls, ...(old ? [bunds] : [])];
   const all = mergeGeometries(parts, false);
   parts.forEach((part) => part.dispose());
   const water = mergeGeometries([river, ponds], false);

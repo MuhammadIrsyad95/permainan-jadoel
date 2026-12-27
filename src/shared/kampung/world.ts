@@ -2,6 +2,7 @@
 import { CLIFF, LANDMARKS, ROADS, type Rect } from "../../config/guguak";
 import { mulberry32 } from "../rng";
 import { CANOPIES, FENCES, FIELD, HOUSES, LAPAU, MINARET, MOSQUE, PLAZA, SCHOOL, SPOTS } from "./places";
+import { FEATURES } from "../../config/features";
 import { deckY, ground, KELOK, nearestOn, type Point } from "./terrain";
 import { topAt } from "./tops";
 
@@ -302,7 +303,7 @@ export function placeName(x: number, z: number): string | null {
 export const TREES: readonly (readonly [number, number, number])[] = (() => {
   const random = mulberry32(7);
   const trees: [number, number, number][] = [];
-  for (let i = 0; i < 9000 && trees.length < 1500; i++) {
+  for (let i = 0; i < 14000 && trees.length < (FEATURES.modern ? 1500 : 2100); i++) {
     const x = BOUNDS.minX - 60 + random() * (BOUNDS.maxX - BOUNDS.minX + 100);
     const z = BOUNDS.minZ - 40 + random() * (BOUNDS.maxZ - BOUNDS.minZ + 80);
     if (Math.abs(x - FIELD.x) < FIELD.w / 2 + 3 && Math.abs(z - FIELD.z) < FIELD.d / 2 + 3) continue;

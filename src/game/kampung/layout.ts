@@ -5,11 +5,12 @@ import { seeded } from "@/game/environment/builder";
 import { OBSERVED } from "@/shared/kampung/observed";
 import { chance, FENCES, FIELD, HOMES, onRect, PLAZA } from "@/shared/kampung/places";
 import { deckY, groundY, KELOK } from "@/shared/kampung/terrain";
+import { FEATURES } from "@/config/features";
 import { BAMBOO, CHUNK, chunkKey, insideSolid, roadDistance, SAWAH, TREES, walkable } from "@/shared/kampung/world";
 import { homeShape } from "@/shared/kampung/tops";
 import { pack, type Piece } from "./pool";
 
-export const KINDS = ["wall", "plank", "roof", "roofOld", "gable", "door", "window", "shutter", "gutter", "pipe", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "rice", "grass", "bush", "pole", "cable", "pot", "drum", "signboard", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "house", "crownA", "crownB", "thicket"] as const;
+export const KINDS = ["wall", "plank", "roof", "roofOld", "gable", "door", "window", "shutter", "gutter", "pipe", "porch", "terrace", "stilt", "fence", "tree", "fruit", "palm", "banana", "bamboo", "rice", "grass", "bush", "pole", "cable", "pot", "drum", "signboard", "cart", "scooter", "leaves", "tufts", "plinth", "steps", "dish", "laundry", "house", "crownA", "crownB", "thicket", "fern", "rock"] as const;
 export type Kind = (typeof KINDS)[number];
 
 const WALLS = ["#f3f0e7", "#f3f0e7", "#efe6cf", "#efe6cf", "#e4d0ac", "#cadbcb", "#a9c8c2", "#e8c8c0", "#e9d9a0", "#b9b4a9", "#bfd0da"];
@@ -17,6 +18,10 @@ const PLANKS = ["#e6e0cf", "#e6e0cf", "#d8d0b8", "#b7c1ae", "#8aa79c", "#6f9a78"
 const FENCE_TINTS = ["#ffffff", "#ffffff", "#f2b3c2", "#c9e0bd", "#f3e6c4"];
 // Mostly corrugated sheet gone brown with rust, some painted red, some still bare.
 const ROOFS = ["#8c5a45", "#7a4e40", "#976248", "#a07052", "#8a6654", "#8f5540", "#a34a3c", "#ab5a48", "#a2a3a1", "#93999a", "#6d846f"];
+
+/** Around 1100: weathered timber and woven bamboo, under black palm fibre or straw-coloured sago leaf. */
+const OLD_WOOD = ["#a07c5a", "#8b6a48", "#b59468", "#c2a878", "#7d5c3e"];
+const THATCH = ["#54463a", "#4a3d33", "#8d7448", "#9c8254", "#6f5a3c"];
 
 const UP = new THREE.Vector3(0, 1, 0);
 function piece(x: number, y: number, z: number, turn: number, sx: number, sy: number, sz: number, color: string): Piece {
@@ -71,12 +76,12 @@ export function layout() {
     const look = (salt: number) => chance(bx, bz, salt);
     const choose = <T>(list: readonly T[], salt: number) => list[Math.floor(look(salt) * list.length)];
     const { boards, lifted, raised, height, rise } = homeShape(home);
-    const wall = boards ? choose(PLANKS, 12) : choose(WALLS, 12);
-    const roof = choose(ROOFS, 13);
+    const wall = choose(FEATURES.ancient ? OLD_WOOD : boards ? PLANKS : WALLS, 12);
+    const roof = choose(FEATURES.ancient ? THATCH : ROOFS, 13);
     const base = groundY(x, z);
     const chunk = of(x, z);
     // Modelled from observation elsewhere: only its sheet roof is laid here.
-    const seen = OBSERVED[building];
+    const seen = FEATURES.ancient ? undefined : OBSERVED[building];
     if (seen) {
       // The ones built in full bring their own roof and distant form.
       if (seen.hero) continue;
@@ -99,7 +104,7 @@ export function layout() {
     const covering = piece(cx, top + 0.04, cz, along ? turn : turn + Math.PI / 2, along ? rw : rd, rise, along ? rd : rw, roof);
     (form === "gable" || form === "stilt" ? chunk.gable : look(16) < 0.4 ? chunk.roofOld : chunk.roof).push(covering);
 
-    if (front >= 0.25 && !porch) {
+    if (front >= 0.25 && !porch && !FEATURES.ancient) {
       const [gx, gz] = onSide(rect, 0, 0, front - 0.04);
       chunk.gutter.push(piece(gx, top - 0.1, gz, turn, w + left + right - 0.1, 1, 1, "#ffffff"));
       const [px, pz] = onSide(rect, 0, -w / 2 + 0.12, 0.07);
@@ -107,7 +112,7 @@ export function layout() {
     }
 
     // Doors and windows at their real size, as many as each wall has room for.
-    const storeys = form === "two" ? 2 : 1;
+    const storeys = form === "two" && !FEATURES.ancient ? 2 : 1;
     const frame = boards ? chunk.shutter : chunk.window;
     for (let side = 0; side < 4; side++) {
       if (!open[side]) continue;
@@ -125,7 +130,7 @@ export function layout() {
         }
       }
     }
-    if (form === "stilt") chunk.stilt.push(piece(x, base, z, turn, w, 1, d, "#ffffff"));
+    if (form === "stilt" || FEATURES.ancient) chunk.stilt.push(piece(x, base, z, turn, w, 1, d, "#ffffff"));
     if (lifted) {
       chunk.plinth.push(piece(x, base - 0.25, z, turn, w, raised + 0.25, d, "#ffffff"));
       if (main && open[0] && front >= 0.25) {
@@ -147,7 +152,7 @@ export function layout() {
     }
     if (porch) {
       const [px, pz] = onSide(rect, 0, 0, 0);
-      (!boards && look(18) < 0.45 ? chunk.terrace : chunk.porch).push(piece(px, groundY(px, pz), pz, turn, w * 0.86, 1, porch, "#ffffff"));
+      (!boards && look(18) < 0.45 ? chunk.terrace : chunk.porch).push(piece(px, groundY(px, pz), pz, turn, w * 0.86, 1, porch, FEATURES.ancient ? "#8f7350" : "#ffffff"));
     }
 
     // Something growing in whatever room is left behind and beside.
@@ -235,6 +240,8 @@ export function layout() {
         const chunk = of(x, z);
         const put = (kind: Piece[], turn: number) => kind.push(piece(x, y, z, turn, 1, 1, 1, "#ffffff"));
         if (roll < 0.3) put(chunk.pot, roll * 20);
+        // No drums, signboards or carts that long ago.
+        else if (FEATURES.ancient) continue;
         else if (roll < 0.38) put(chunk.drum, roll * 9);
         else if (roll < 0.5) put(chunk.scooter, along + (roll < 0.44 ? 0 : Math.PI));
         else if (roll < 0.55) put(chunk.signboard, along);
@@ -277,6 +284,31 @@ export function layout() {
         const [x, z] = [ax + ux * t - uz * off * side, az + uz * t + ux * off * side];
         const size = 0.7 + meadow() * 1.1;
         if (onOpenGround(x, z) && !insideSolid(x, z, 0.4) && roadDistance(x, z).d > width / 2 + 0.5) of(x, z).grass.push(piece(x, groundY(x, z) - 0.03, z, meadow() * 6, size, size, size, "#ffffff"));
+      }
+    }
+  }
+
+  // The forest floor: ferns under the trees, and mossy stones along the paths.
+  const floorRoll = seeded(67);
+  for (const [x, z] of TREES) {
+    for (let k = 0; k < 2; k++) {
+      const [fx, fz] = [x + (floorRoll() - 0.5) * 5, z + (floorRoll() - 0.5) * 5];
+      const size = 0.7 + floorRoll() * 0.9;
+      if (!FEATURES.modern && onOpenGround(fx, fz) && !insideSolid(fx, fz, 0.6) && roadDistance(fx, fz).d > 3) of(fx, fz).fern.push(piece(fx, groundY(fx, fz) - 0.05, fz, floorRoll() * 6, size, size, size, "#ffffff"));
+    }
+  }
+  for (const [width, points] of ROADS) {
+    for (let i = 1; i < points.length; i++) {
+      const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (!length) continue;
+      const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+      for (let t = 2; t < length; t += 5.5) {
+        const side = floorRoll() < 0.5 ? -1 : 1;
+        const off = width / 2 + 0.8 + floorRoll() * 2.5;
+        const [x, z] = [ax + ux * t - uz * off * side, az + uz * t + ux * off * side];
+        const size = 0.35 + floorRoll() * 0.7;
+        if (!FEATURES.modern && onOpenGround(x, z) && !insideSolid(x, z, 0.5) && roadDistance(x, z).d > width / 2 + 0.6) of(x, z).rock.push(piece(x, groundY(x, z) - 0.05, z, floorRoll() * 6, size, size, size, "#ffffff"));
       }
     }
   }

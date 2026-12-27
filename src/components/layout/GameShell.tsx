@@ -40,6 +40,7 @@ import { useVillageLoad } from "@/store/villageLoad";
 const Stage = dynamic(() => import("@/game/scenes/Stage"), { ssr: false });
 // The village brings its map data with it, so none of it is fetched until the village is opened.
 const KampungScreen = dynamic(() => import("@/components/screens/KampungScreen").then((m) => m.KampungScreen), { ssr: false });
+const LandscapeGate = dynamic(() => import("@/components/screens/kampung/LandscapeGate").then((m) => m.LandscapeGate), { ssr: false });
 const KampungReturn = dynamic(() => import("@/components/screens/kampung/KampungReturn").then((m) => m.KampungReturn), { ssr: false });
 
 export function GameShell() {
@@ -127,6 +128,7 @@ export function GameShell() {
             <>
               {villageReady && <KampungScreen />}
               <VillageLoading />
+              <LandscapeGate />
             </>
           )}
           {screen === "game" && (

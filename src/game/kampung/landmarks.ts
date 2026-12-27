@@ -481,7 +481,9 @@ export function landmarks() {
 }
 
 /** The narrow suspension bridge over the Batang Sianok: white deck, mesh sides, cables. */
-function bridge(b: Builder) {
+const STEEL = { rail: "#dfe3e4", deck: ["#eceae2", "#dcdad2"], beam: "#e9e9e2", rope: "#6f767c", post: "#c94a3a" };
+
+export function bridge(b: Builder, tone = STEEL) {
   const [a, c] = BRIDGE;
   const length = Math.hypot(c[0] - a[0], c[1] - a[1]);
   const turn = Math.atan2(c[0] - a[0], c[1] - a[1]);
@@ -505,21 +507,21 @@ function bridge(b: Builder) {
   const cable = (t: number) => ends[0] + (ends[1] - ends[0]) * t + 1.6 + (tower - 1.6) * (2 * t - 1) ** 2;
   for (let i = 0; i < n; i++) {
     const [t0, t1] = [i / n, (i + 1) / n];
-    bar(point(t0, 0, -0.02), point(t1, 0, -0.02), 0.14, "#8d9094");
+    bar(point(t0, 0, -0.02), point(t1, 0, -0.02), 0.14, tone.rope);
     const [p0, p1] = [point(t0, 0, 0.06), point(t1, 0, 0.06)];
-    bar(p0, p1, 0.1, "#b9bdb8");
+    bar(p0, p1, 0.1, tone.beam);
     for (const s of [-BRIDGE_HALF, BRIDGE_HALF]) {
-      bar(point(t0, s, 0), point(t1, s, 0), 0.18, "#e9e9e2");
-      bar(point(t0, s, 1.15), point(t1, s, 1.15), 0.09, "#dfe3e4");
-      bar(point(t0, s, 0.15), point(t1, s, 1.1), 0.025, "#9aa3a8");
-      bar(point(t0, s, 1.1), point(t1, s, 0.15), 0.025, "#9aa3a8");
-      bar(point(t0, s, 0), point(t0, s, 1.2), 0.09, "#dfe3e4");
+      bar(point(t0, s, 0), point(t1, s, 0), 0.18, tone.beam);
+      bar(point(t0, s, 1.15), point(t1, s, 1.15), 0.09, tone.rail);
+      bar(point(t0, s, 0.15), point(t1, s, 1.1), 0.025, tone.rope);
+      bar(point(t0, s, 1.1), point(t1, s, 0.15), 0.025, tone.rope);
+      bar(point(t0, s, 0), point(t0, s, 1.2), 0.09, tone.rail);
       const top = (t: number): Vec3 => {
         const [x, , z] = point(t, s, 0);
         return [x, cable(t), z];
       };
-      bar(top(t0), top(t1), 0.11, "#6f767c");
-      bar(point(t0, s, 1.2), top(t0), 0.035, "#6f767c");
+      bar(top(t0), top(t1), 0.11, tone.rope);
+      bar(point(t0, s, 1.2), top(t0), 0.035, tone.rope);
     }
   }
   // White deck plates, then the towers and their anchors.
@@ -528,7 +530,7 @@ function bridge(b: Builder) {
     const [p, q] = [point(t0, 0, -0.04), point(t1, 0, -0.04)];
     const flat = Math.hypot(q[0] - p[0], q[2] - p[2]);
     b.group({ p: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], r: [0, turn, 0] }, () =>
-      b.box([BRIDGE_HALF * 2, 0.08, flat * 0.94], i % 2 ? "#eceae2" : "#dcdad2", { r: [-Math.atan2(q[1] - p[1], flat), 0, 0] }),
+      b.box([BRIDGE_HALF * 2, 0.08, flat * 0.94], tone.deck[i % 2], { r: [-Math.atan2(q[1] - p[1], flat), 0, 0] }),
     );
   }
   for (const [t, back] of [
@@ -539,11 +541,11 @@ function bridge(b: Builder) {
       const [x, z] = at(t);
       const [px, pz] = [x + side[0] * s, z + side[1] * s];
       const y = ends[t];
-      bar([px, y - 3, pz], [px, y + tower + 0.3, pz], 0.42, "#c94a3a");
+      bar([px, y - 3, pz], [px, y + tower + 0.3, pz], 0.42, tone.post);
       const [ax, az] = at(back);
-      bar([px, y + tower, pz], [ax + side[0] * s, groundY(ax + side[0] * s, az + side[1] * s), az + side[1] * s], 0.09, "#6f767c");
+      bar([px, y + tower, pz], [ax + side[0] * s, groundY(ax + side[0] * s, az + side[1] * s), az + side[1] * s], 0.09, tone.rope);
     }
     const [x, z] = at(t);
-    b.group({ p: [x, ends[t] + tower - 0.6, z], r: [0, turn, 0] }, () => b.box([BRIDGE_HALF * 2 + 0.9, 0.35, 0.35], "#c94a3a"));
+    b.group({ p: [x, ends[t] + tower - 0.6, z], r: [0, turn, 0] }, () => b.box([BRIDGE_HALF * 2 + 0.9, 0.35, 0.35], tone.post));
   }
 }

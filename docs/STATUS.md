@@ -36,8 +36,46 @@ Fokus: **Kelereng** game utama, **Parok-Parok** game kedua.
 ### Nama dan HUD
 
 - Game utama bernama **INYIAK HARIMAU** (dulu Petualangan Guguak Tinggi). Platform tetap PERMAINAN JADOEL; id internal `kampung` dan kunci simpanan tidak berubah.
-- Logo dan cover masih placeholder (`components/ui/InyiakLogo.tsx` dan render `kampung-hero.jpg`). Dibutuhkan: cover 2560×1440 dan 1200×1800 berisi karakter, logo transparan, ikon 512×512.
+- Logo, cover, dan icon **belum dibuat** (masih placeholder). Slot, skrip `npm run aset:inyiak`, dan brief gambar: [ASET_INYIAK.md](ASET_INYIAK.md).
 - HP: joystick kiri bawah; tombol bulat kanan bawah (Cakar/tahan: ground smash, Lompat, Lari/Glide, Dash, Harimau, Pukul/tahan: tendang).
+
+### Arah visual (keputusan pemilik)
+
+- Hero tetap **anak laki-laki yang sama** (rambut hitam, seragam merah-putih, sandal biru); jangan dibuat dewasa atau chibi.
+- Acuan: gameplay Prototype 2, open world GTA, lingkungan dan atmosfer Ghost of Tsushima.
+- Model hero baru di `game/kampung/heroBody.ts` (proporsi natural, wajah, tangan, kaki, siku, kedipan, alis, rim light). Warga (`people.ts`), menu Karakter, Kelereng, dan Parok-Parok masih gaya lama. Belum dicek di browser.
+
+### Arahan besar: aksi supernatural (sesi 28-12-2026)
+
+Visi: open-world supernatural action, Minangkabau tempo dahulu; hero pendekar berpakaian silat hitam pewaris Harimau. Urutan: hero, combat, lingkungan, musuh, open world, presentasi.
+
+Sudah ditulis, **belum pernah dijalankan atau dicek** (tanpa test, lint, tsc, build):
+- Hero: baju silat hitam, galembong, sisampiang, deta (pakaian yang dibeli di kampung tetap bisa menggantikannya).
+- Tangkis (V), Elak (Z), counter; NYAWA hero; tiga jenis lawan (`shared/kampung/foes.ts`, `game/kampung/Foes.tsx`): Siluman Kera, Pendekar Bayangan, Cindaku Rimba.
+- `FEATURES.modern` sekarang `true` (kendaraan dan benda modern tampil lagi).
+
+Belum: Rumah Gadang dan arsitektur lama (bangunan sekarang masih bergaya sekarang), tekstur PBR, sungai dan hutan baru, Palasik dan siluman ular, quest cerita, NPC pendekar, kuncian, model rig GLB, audio khusus.
+
+### Bangunan (keputusan pemilik)
+
+- Bangunan memakai gaya **Guguak Tinggi sekarang** (beton, bata, papan, atap seng/genteng). Jangan jadikan semua rumah gadang atau bergonjong; dunia tidak boleh terasa seperti desa museum. Rumah Gadang hanya boleh sebagai landmark khusus.
+- Keputusan terakhir: dunia kembali ke **Guguak Tinggi seperti semula** (`FEATURES.modern = true`: jalan aspal dan paving, kendaraan, parabola, tiang listrik; tanpa kabut, pakis, batu, pematang, dan tambahan pohon). Cerita tetap tempo dahulu.
+
+### Zaman 1100 (dibatalkan pemilik; kodenya tetap ada di balik saklar)
+
+Keputusan terbaru: Guguak Tinggi seperti awal (`FEATURES.modern = true`, `FEATURES.ancient = false`). Butir di bawah hanya menjelaskan versi 1100 yang sekarang mati.
+
+- `FEATURES.ancient = true`, `modern = false`: Guguak Tinggi sekitar tahun 1100 (rekaan, tidak ada catatan rupa aslinya). Rumah panggung kayu sederhana beratap ijuk/rumbia tanpa ukiran dan gonjong; masjid diganti balai, menara diganti gardu bambu, sekolah diganti rumah, lapangan jadi sasaran silek; jalan tanah; jembatan kayu (`game/kampung/ancient.ts`). Peta dan collision tetap.
+- Belum disesuaikan: sepeda (dipakai misi), teks misi, nama di peta, pakaian warga.
+
+### Tambahan
+
+- U / tahan tombol Harimau saat tenaga penuh: Auman Raja Harimau (kena semua lawan di sekitar, tenaga habis).
+- Pipeline hero GLB: `game/kampung/HeroModel.tsx` + `config/heroModel.json` (lihat ASET_INYIAK.md). Belum ada modelnya.
+
+### HP landscape (khusus INYIAK HARIMAU)
+
+- MULAI BERMAIN meminta fullscreen dan kunci landscape (`lib/landscape.ts`); bila tidak bisa, overlay "putar HP" (`kampung/LandscapeGate.tsx`) menutup layar dan dunia berhenti. Keluar kampung melepas kunci. Belum dicek di HP.
 
 ### Menu dan navigasi
 

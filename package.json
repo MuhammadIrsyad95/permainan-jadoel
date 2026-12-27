@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "aset:inyiak": "node scripts/olah-aset-inyiak.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
